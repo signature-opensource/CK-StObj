@@ -1,5 +1,6 @@
 
 using CK.Core;
+using CK.Engine.ReaDI;
 using CK.TypeCache;
 using CK.TypeSet;
 using System;
@@ -30,28 +31,28 @@ public static partial class CKEngine
     /// of its Apps before running the engine): reused when the BinPaths didn't change.
     /// </param>
     /// <returns>A <see cref="EngineResult"/> or null if this configuration is invalid.</returns>
-    public static Task<EngineResult?> RunAsync( this EngineConfiguration configuration, IActivityMonitor monitor, AssemblyCache.Result? assemblies = null )
+    public static async Task<EngineResult?> RunAsync( this EngineConfiguration configuration, IActivityMonitor monitor, AssemblyCache.Result? assemblies = null )
     {
         var typeGroups = BinPathTypeGroup.Run( monitor, configuration, assemblies );
         if( typeGroups == null )
         {
-            return Task.FromResult<EngineResult?>( null );
+            return null;
         }
         var groups = typeGroups.Groups.Select( tG => new BinPathGroup( tG ) ).ToImmutableArray();
         bool success = typeGroups.Success
                        && CheckRequiredEngines( monitor, typeGroups.AssemblyCache )
-                       && Run( monitor, configuration, typeGroups.Groups, groups );
-        return Task.FromResult<EngineResult?>( new EngineResult( success ? RunStatus.Succeed : RunStatus.Failed, configuration, groups ) );
+                       && await RunAsync( monitor, configuration, typeGroups.Groups, groups ).ConfigureAwait( false );
+        return new EngineResult( success ? RunStatus.Succeed : RunStatus.Failed, configuration, groups );
     }
 
-    static bool Run( IActivityMonitor monitor,
-                     EngineConfiguration configuration,
-                     IReadOnlyList<BinPathTypeGroup> typeGroups,
-                     ImmutableArray<BinPathGroup> groups )
+    static async Task<bool> RunAsync( IActivityMonitor monitor,
+                                      EngineConfiguration configuration,
+                                      IReadOnlyList<BinPathTypeGroup> typeGroups,
+                                      ImmutableArray<BinPathGroup> groups )
     {
         // One App context per group: the first group is the unified one.
         var gen = new GenContext( typeGroups );
-        // Temporary use of the good old StObjEngine: the first handler.
+        // Temporary use of the good old StObjEngine.
         using var bridge = new LegacyBridge( monitor, configuration, gen );
         for( int i = 0; i < groups.Length; i++ )
         {
@@ -62,8 +63,16 @@ public static partial class CKEngine
             // The legacy engine decides whether the generated artifacts are up to date: then no handler is called.
             if( !bridge.Engine.Initialize( out bool canSkipRun ) ) return false;
             if( canSkipRun ) return bridge.Engine.RunSkipped();
-            var handlers = EngineHandlers.Create( monitor, gen, new object[] { bridge, new CKomposableMapGenerator() } );
-            return handlers != null && RunHandlers( monitor, handlers, gen, bridge.Engine );
+            // The implementations of the engine attributes of the types of the Apps are handlers too.
+            var readi = new ReaDIEngine( typeGroups[0].TypeCache,
+                                         gen,
+                                         new object[] { bridge, new CoreHandler(), new CKomposableMapGenerator() },
+                                         gen.Apps.SelectMany( a => a.Group.ConfiguredTypes.AllTypes ) )
+            {
+                // Its checks scan the handler classes only: always on for now.
+                DebugMode = true
+            };
+            return await readi.RunAsync( monitor ).ConfigureAwait( false );
         }
     }
 

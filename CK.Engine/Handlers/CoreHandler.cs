@@ -1,69 +1,52 @@
 using CK.CodeGen;
 using CK.Core;
+using CK.Engine.ReaDI;
 using Microsoft.CodeAnalysis.CSharp;
 using System;
+using System.Collections.Immutable;
 using System.IO;
 
 namespace CK.Setup;
 
-public static partial class CKEngine
+/// <summary>
+/// The actions of CK.Engine itself: it opens the Apps and, once an App is closed, signs, saves and compiles its source code.
+/// </summary>
+[ReaDI]
+sealed class CoreHandler
 {
     /// <summary>
-    /// Calls the handlers: the <see cref="GenContext"/> slots and, between its main slot and its end, the slots of each App.
-    /// After its <see cref="Ending{T}"/>, the source code of an App is signed, saved and compiled.
-    /// On error, the <see cref="OnError{T}"/> of the failed context is called instead of its <see cref="Ending{T}"/>,
-    /// and the error propagates to the <see cref="GenContext"/>.
+    /// Opens the Apps, the unified one first.
     /// </summary>
-    static bool RunHandlers( IActivityMonitor monitor, EngineHandlers handlers, GenContext gen, StObjEngine engine )
-    {
-        bool success = handlers.Call( monitor, HandlerSlot.StartingGen, gen, null )
-                       && handlers.Call( monitor, HandlerSlot.Gen, gen, null )
-                       && RunApps( monitor, handlers, gen, engine );
-        if( success )
-        {
-            return handlers.Call( monitor, HandlerSlot.EndingGen, gen, null );
-        }
-        handlers.Call( monitor, HandlerSlot.OnErrorGen, gen, null );
-        return false;
-    }
-
-    static bool RunApps( IActivityMonitor monitor, EngineHandlers handlers, GenContext gen, StObjEngine engine )
-    {
-        for( int i = 0; i < gen.Apps.Length; i++ )
-        {
-            var app = gen.Apps[i];
-            using( monitor.OpenInfo( $"Generating the {app}." ) )
-            {
-                if( !handlers.Call( monitor, HandlerSlot.StartingApp, gen, app )
-                    || !handlers.Call( monitor, HandlerSlot.App, gen, app ) )
-                {
-                    handlers.Call( monitor, HandlerSlot.OnErrorApp, gen, app );
-                    return false;
-                }
-                // A failed Ending is not followed by the OnError of the App: the GenContext fails.
-                if( !handlers.Call( monitor, HandlerSlot.EndingApp, gen, app ) )
-                {
-                    return false;
-                }
-                if( app.IsUnifiedPure )
-                {
-                    monitor.Info( "Purely unified group: its source code is not used." );
-                    continue;
-                }
-                if( !EmitSourceCode( monitor, app, engine.Groups[i], out var runSignature ) )
-                {
-                    return false;
-                }
-                engine.SetRunSignature( i, runSignature );
-            }
-        }
-        return true;
-    }
+    [ReaDI]
+    public ImmutableArray<AppGenContext> OpenApps( GenContext gen ) => gen.Apps;
 
     /// <summary>
     /// Signs, saves (the <c>G0.cs</c>) and compiles (or parses) the source code of an App, according to
     /// the <see cref="IRunningBinPathGroup.SaveSource"/> and <see cref="IRunningBinPathGroup.CompileOption"/>.
+    /// The source code of the purely unified App is not used.
     /// </summary>
+    [ReaDI]
+    public void Emit( IActivityMonitor monitor, Closed<AppGenContext> closed, LegacyAppCode legacy )
+    {
+        var app = closed.Value;
+        if( app.IsUnifiedPure )
+        {
+            monitor.Info( "Purely unified group: its source code is not used." );
+            return;
+        }
+        bool hasError = false;
+        using( monitor.OnError( () => hasError = true ) )
+        {
+            if( EmitSourceCode( monitor, app, legacy.Group, out var runSignature ) )
+            {
+                legacy.SetRunSignature( runSignature );
+                return;
+            }
+        }
+        // A failure of the action is an error logged during its call.
+        if( !hasError ) monitor.Error( $"Failed to emit the source code of the {app}." );
+    }
+
     static bool EmitSourceCode( IActivityMonitor monitor, AppGenContext app, IRunningBinPathGroup group, out SHA1Value runSignature )
     {
         Throw.DebugAssert( !app.IsUnifiedPure && group.GeneratedSource != null && group.GeneratedAssembly != null );

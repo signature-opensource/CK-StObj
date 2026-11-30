@@ -1,4 +1,5 @@
 using CK.Core;
+using CK.Engine.ReaDI;
 using CK.Setup;
 using CK.Testing;
 using CK.TypeCache;
@@ -25,23 +26,28 @@ public sealed class TraceHandlerAttribute : EngineAttribute
 }
 
 /// <summary>
-/// Records its calls. When its name is "Fail", its App method logs an error.
+/// Records its calls. When its name is "Fail", its App action logs an error.
 /// </summary>
+[ReaDI]
 public sealed class TraceHandlerAttributeImpl : EngineAttributeImpl<ICachedType, TraceHandlerAttribute>
 {
     public static readonly List<string> Calls = new();
 
-    void Trace( string slot, AppGenContext? app = null )
+    void Trace( string step, AppGenContext? app = null )
     {
-        lock( Calls ) Calls.Add( app == null ? $"{Attribute.Name} {slot}" : $"{Attribute.Name} {slot} {app.Group.GroupName}" );
+        lock( Calls ) Calls.Add( app == null ? $"{Attribute.Name} {step}" : $"{Attribute.Name} {step} {app.Group.GroupName}" );
     }
 
+    [ReaDI]
     public void OnStarting( Starting<GenContext> gen ) => Trace( "Starting<Gen>" );
 
+    [ReaDI]
     public void OnGen( IActivityMonitor monitor, GenContext gen ) => Trace( "Gen" );
 
+    [ReaDI]
     public void OnStartingApp( Starting<AppGenContext> app ) => Trace( "Starting<App>", app.Value );
 
+    [ReaDI]
     public void OnApp( IActivityMonitor monitor, GenContext gen, AppGenContext app )
     {
         gen.Apps.ShouldContain( app );
@@ -49,12 +55,16 @@ public sealed class TraceHandlerAttributeImpl : EngineAttributeImpl<ICachedType,
         if( Attribute.Name == "Fail" ) monitor.Error( "Failing handler." );
     }
 
+    [ReaDI]
     public void OnEndingApp( Ending<AppGenContext> app ) => Trace( "Ending<App>", app.Value );
 
+    [ReaDI]
     public void OnErrorApp( OnError<AppGenContext> app ) => Trace( "OnError<App>", app.Value );
 
+    [ReaDI]
     public void OnEnding( Ending<GenContext> gen ) => Trace( "Ending<Gen>" );
 
+    [ReaDI]
     public void OnError( OnError<GenContext> gen ) => Trace( "OnError<Gen>" );
 }
 
@@ -67,9 +77,35 @@ public sealed class BadHandlerAttribute : EngineAttribute
     }
 }
 
+[ReaDI]
 public sealed class BadHandlerAttributeImpl : EngineAttributeImpl<ICachedType, BadHandlerAttribute>
 {
+    [ReaDI]
     public bool Bad( GenContext gen ) => true;
+}
+
+[AttributeUsage( AttributeTargets.Class )]
+public sealed class LegacyCodeReaderAttribute : EngineAttribute
+{
+    public LegacyCodeReaderAttribute()
+        : base( "CK.StObj.Engine.Tests.LegacyCodeReaderAttributeImpl, CK.StObj.Engine.Tests" )
+    {
+    }
+}
+
+/// <summary>
+/// Takes the product of the legacy engine for an App: called once its code is generated.
+/// </summary>
+[ReaDI]
+public sealed class LegacyCodeReaderAttributeImpl : EngineAttributeImpl<ICachedType, LegacyCodeReaderAttribute>
+{
+    [ReaDI]
+    public void Read( AppGenContext app, LegacyAppCode legacy )
+    {
+        // The generated root context is in the code of the App.
+        app.Code.Global.FindOrCreateNamespace( "CK.StObj" ).FindType( "GeneratedRootContext" ).ShouldBeSameAs( legacy.RootType );
+        lock( TraceHandlerAttributeImpl.Calls ) TraceHandlerAttributeImpl.Calls.Add( $"Read {legacy.RootType.FullName} {app.Group.GroupName}" );
+    }
 }
 
 [TestFixture]
@@ -87,11 +123,14 @@ public class EngineHandlersTests
     [BadHandler]
     public sealed class WithBadHandler : IRealObject { }
 
+    [LegacyCodeReader]
+    public sealed class WithLegacyCodeReader : IRealObject { }
+
     [SetUp]
     public void ClearCalls() => TraceHandlerAttributeImpl.Calls.Clear();
 
     [Test]
-    public async Task the_slots_are_called_in_order_and_the_handlers_in_the_order_of_their_types_Async()
+    public async Task the_steps_are_called_in_order_and_the_handlers_in_the_order_of_their_types_Async()
     {
         var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
         configuration.ForceRun = true;
@@ -107,7 +146,7 @@ public class EngineHandlersTests
     }
 
     [Test]
-    public async Task on_error_the_OnError_methods_are_called_instead_of_the_Ending_ones_Async()
+    public async Task on_error_the_OnError_actions_are_called_in_the_reverse_order_instead_of_the_Ending_ones_Async()
     {
         var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
         configuration.ForceRun = true;
@@ -122,12 +161,12 @@ public class EngineHandlersTests
             "A Gen", "Fail Gen",
             "A Starting<App> First", "Fail Starting<App> First",
             "A App First", "Fail App First",
-            "A OnError<App> First", "Fail OnError<App> First",
-            "A OnError<Gen>", "Fail OnError<Gen>" ] );
+            "Fail OnError<App> First", "A OnError<App> First",
+            "Fail OnError<Gen>", "A OnError<Gen>" ] );
     }
 
     [Test]
-    public async Task an_invalid_handler_method_is_an_error_Async()
+    public async Task an_invalid_action_is_an_error_Async()
     {
         var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
         configuration.ForceRun = true;
@@ -135,12 +174,13 @@ public class EngineHandlersTests
         using( TestHelper.Monitor.CollectTexts( out var logs ) )
         {
             (await configuration.RunAsync()).Status.ShouldBe( RunStatus.Failed );
-            logs.ShouldContain( l => l.StartsWith( "Invalid engine handler method 'CK.StObj.Engine.Tests.BadHandlerAttributeImpl.Bad': it must return void" ) );
+            logs.ShouldContain( "Invalid [ReaDI] action 'CK.StObj.Engine.Tests.BadHandlerAttributeImpl.Bad':" );
+            logs.ShouldContain( l => l.Contains( "is a value type" ) );
         }
     }
 
     [Test]
-    public async Task the_App_methods_of_a_handler_are_called_only_for_the_Apps_that_contain_its_type_Async()
+    public async Task the_App_actions_of_a_handler_are_called_only_for_the_Apps_that_contain_its_type_Async()
     {
         var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
         configuration.ForceRun = true;
@@ -161,7 +201,17 @@ public class EngineHandlersTests
         appCalls.ShouldContain( "B App Second" );
         appCalls.ShouldNotContain( "A App Second" );
         appCalls.ShouldNotContain( "B App First" );
-        // The Gen methods are called once.
+        // The Gen actions are called once.
         TraceHandlerAttributeImpl.Calls.Count( c => c == "A Gen" ).ShouldBe( 1 );
+    }
+
+    [Test]
+    public async Task an_action_that_takes_the_LegacyAppCode_is_called_after_the_legacy_code_generation_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
+        configuration.ForceRun = true;
+        configuration.FirstBinPath.Types.Add( typeof( WithLegacyCodeReader ) );
+        await configuration.RunSuccessfullyAsync();
+        TraceHandlerAttributeImpl.Calls.ShouldBe( ["Read CK.StObj.GeneratedRootContext First"] );
     }
 }

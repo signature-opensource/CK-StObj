@@ -5,6 +5,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="CK.TypeSet" Version="36.0.2-0.uc.4.ci.76" />
+    <!-- The engine handlers: the run is a ReaDI run. -->
+    <PackageReference Include="CK.Engine.ReaDI" Version="36.0.2-0.uc.4.ci.79" />
   </ItemGroup>
   <!-- Hopefully temporary... -->
   <ItemGroup>

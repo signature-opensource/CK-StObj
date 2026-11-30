@@ -1,13 +1,16 @@
+using CK.CodeGen;
 using CK.Core;
+using CK.Engine.ReaDI;
 using System;
 using System.Linq;
 
 namespace CK.Setup;
 
 /// <summary>
-/// The first engine handler: it runs the phases of the legacy <see cref="StObjEngine"/>. Its <see cref="StObjEngine.Initialize(out bool)"/>
-/// is called by the engine before the handlers since it decides whether the run is skipped.
+/// The handler that runs the phases of the legacy <see cref="StObjEngine"/>. Its <see cref="StObjEngine.Initialize(out bool)"/>
+/// is called by the engine before the ReaDI run since it decides whether the run is skipped.
 /// </summary>
+[ReaDI]
 sealed class LegacyBridge : IDisposable
 {
     readonly StObjEngine _engine;
@@ -26,30 +29,39 @@ sealed class LegacyBridge : IDisposable
     /// <summary>
     /// Collects the types of all the Apps and runs the aspects (the database setup).
     /// </summary>
-    public void Collect( IActivityMonitor monitor, GenContext gen )
+    [ReaDI]
+    public LegacyCollect Collect( IActivityMonitor monitor, GenContext gen )
     {
+        // Set before the collect: a failed collect is still terminated (see the OnError<GenContext> action).
         _collected = true;
         if( !_engine.Collect() || !_engine.RunAspects() )
         {
             monitor.Error( "The legacy engine failed to collect the types or to run its aspects." );
         }
+        // On error, the action has failed and this product doesn't exist.
+        return new LegacyCollect();
     }
 
     /// <summary>
-    /// Generates the code of the legacy engine in the App's workspace (the <c>CK.StObj.GeneratedRootContext</c> among others)
-    /// before the other handlers.
+    /// Generates the code of the legacy engine in the App's workspace (the <c>CK.StObj.GeneratedRootContext</c> among others).
     /// </summary>
-    public void GenerateCode( IActivityMonitor monitor, Starting<AppGenContext> app, GenContext gen )
+    [ReaDI]
+    public LegacyAppCode? GenerateCode( IActivityMonitor monitor, AppGenContext app, GenContext gen, LegacyCollect collected )
     {
-        if( !_engine.GenerateCode( gen.Apps.IndexOf( app.Value ) ) )
+        int groupIndex = gen.Apps.IndexOf( app );
+        if( !_engine.GenerateCode( groupIndex ) )
         {
-            monitor.Error( $"The legacy engine failed to generate the code of the {app.Value}." );
+            monitor.Error( $"The legacy engine failed to generate the code of the {app}." );
+            return null;
         }
+        var root = app.Code.Global.FindOrCreateNamespace( "CK.StObj" ).FindRequiredType( monitor, StObjContextRoot.RootContextTypeName );
+        return root != null ? new LegacyAppCode( _engine, groupIndex, root ) : null;
     }
 
     /// <summary>
     /// Updates the artifacts of the similar BinPaths, runs the post code aspects and terminates the legacy engine.
     /// </summary>
+    [ReaDI]
     public void Terminate( IActivityMonitor monitor, Ending<GenContext> gen )
     {
         bool success = _engine.UpdateGeneratedArtifacts();
@@ -62,8 +74,9 @@ sealed class LegacyBridge : IDisposable
 
     /// <summary>
     /// Updates the artifacts of the similar BinPaths (as the legacy engine always did) and terminates the legacy engine.
-    /// Nothing is done if the types have not been collected.
+    /// Nothing is done if the collect has not started.
     /// </summary>
+    [ReaDI]
     public void Terminate( IActivityMonitor monitor, OnError<GenContext> gen )
     {
         if( _collected )

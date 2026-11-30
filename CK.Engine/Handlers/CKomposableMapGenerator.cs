@@ -1,5 +1,6 @@
 using CK.CodeGen;
 using CK.Core;
+using CK.Engine.ReaDI;
 using System;
 using System.Linq;
 
@@ -7,8 +8,9 @@ namespace CK.Setup;
 
 /// <summary>
 /// A core engine handler: the <see cref="ICKomposableMap"/> members of the generated <c>CK.StObj.GeneratedRootContext</c>
-/// (an <see cref="IStObjMap"/>, created by the <see cref="LegacyBridge"/> in the <see cref="Starting{T}"/> of the App).
+/// (an <see cref="IStObjMap"/>, created by the <see cref="LegacyBridge"/>: <see cref="LegacyAppCode.RootType"/>).
 /// </summary>
+[ReaDI]
 sealed class CKomposableMapGenerator
 {
     /// <summary>
@@ -16,12 +18,12 @@ sealed class CKomposableMapGenerator
     /// (<see cref="BinPathConfiguration.CompiledValues"/> and <see cref="BinPathConfiguration.CompiledLocks"/>), as
     /// literals.
     /// </summary>
-    public void GenerateCompiledConfiguration( IActivityMonitor monitor, AppGenContext app )
+    [ReaDI]
+    public void GenerateCompiledConfiguration( IActivityMonitor monitor, AppGenContext app, LegacyAppCode legacy )
     {
         // The purely unified group is not an App: it has no map.
         if( app.IsUnifiedPure ) return;
-        var root = app.Code.Global.FindOrCreateNamespace( "CK.StObj" ).FindRequiredType( monitor, StObjContextRoot.RootContextTypeName );
-        if( root == null ) return;
+        var root = legacy.RootType;
         // The values burnt in the code are part of the key of a group: its BinPaths have the same ones.
         var configuration = app.Group.Configurations[0];
         root.NewLine()

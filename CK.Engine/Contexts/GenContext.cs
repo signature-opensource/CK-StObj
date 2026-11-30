@@ -7,7 +7,8 @@ using System.Runtime.InteropServices;
 namespace CK.Setup;
 
 /// <summary>
-/// Root generation context that contains all the applications to generate.
+/// Root generation context that contains all the applications to generate: the root scope of the ReaDI run, whose
+/// <see cref="Apps"/> are its child scope instances.
 /// </summary>
 public sealed class GenContext
 {

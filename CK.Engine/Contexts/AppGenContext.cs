@@ -1,17 +1,17 @@
 using CK.CodeGen;
+using CK.Engine.ReaDI;
 using CK.TypeCache;
 using CK.TypeSet;
-using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Text.RegularExpressions;
 
 namespace CK.Setup;
 
 /// <summary>
-/// The App level generation context for a <see cref="BinPathTypeGroup"/>.
+/// The App level generation context for a <see cref="BinPathTypeGroup"/>: a ReaDI scope under the <see cref="GenContext"/>.
+/// The implementation of an engine attribute is called in an App only when the App contains the type that it decorates.
 /// </summary>
-public sealed class AppGenContext
+public sealed class AppGenContext : IReaDIScope<GenContext>
 {
     readonly int _appCount;
     readonly BinPathTypeGroup _group;
@@ -74,6 +74,13 @@ public sealed class AppGenContext
     /// </para>
     /// </summary>
     public Dictionary<object, object> Memory => _memory;
+
+    /// <summary>
+    /// Gets whether the type is one of the types of this App (<see cref="BinPathTypeGroup.ConfiguredTypes"/>).
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns>True if this App contains the type.</returns>
+    public bool Contains( ICachedType type ) => _group.ConfiguredTypes.AllTypes.Contains( type );
 
     /// <summary>
     /// Overridden to return "App '<see cref="BinPathTypeGroup.GroupName"/>'".
