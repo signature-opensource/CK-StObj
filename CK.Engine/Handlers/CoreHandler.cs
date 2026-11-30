@@ -3,6 +3,7 @@ using CK.Core;
 using CK.Engine.ReaDI;
 using Microsoft.CodeAnalysis.CSharp;
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.IO;
 
@@ -27,6 +28,8 @@ sealed class CoreHandler
     [ReaDI]
     public CompiledConfigurationBuilder CreateCompiledConfiguration( AppGenContext app )
     {
+        // The purely unified group has no BinPath of its own (and no map).
+        if( app.IsUnifiedPure ) return new CompiledConfigurationBuilder( new Dictionary<string, string?>(), Array.Empty<string>() );
         var configuration = app.Group.Configurations[0];
         return new CompiledConfigurationBuilder( configuration.CompiledValues, configuration.CompiledLocks );
     }

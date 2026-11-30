@@ -167,7 +167,7 @@ public class EngineHandlersTests
         configuration.FirstBinPath.Types.Add( typeof( WithBurnValue ) );
         BurnValueAttributeImpl.GeneratedCode = null;
         await configuration.RunSuccessfullyAsync();
-        BurnValueAttributeImpl.GeneratedCode.ShouldNotBeNull().ShouldContain( "new( \"Test:Burnt\", \"42\" )," );
+        BurnValueAttributeImpl.GeneratedCode.ShouldNotBeNull().ShouldContain( "new( @\"Test:Burnt\", @\"42\" )," );
     }
 
     [SetUp]
