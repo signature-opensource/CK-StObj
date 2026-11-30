@@ -1,3 +1,4 @@
+using CK.CodeGen;
 using CK.Core;
 using CK.Engine.ReaDI;
 using CK.Setup;
@@ -108,6 +109,35 @@ public sealed class LegacyCodeReaderAttributeImpl : EngineAttributeImpl<ICachedT
     }
 }
 
+[AttributeUsage( AttributeTargets.Class )]
+public sealed class BurnValueAttribute : EngineAttribute
+{
+    public BurnValueAttribute()
+        : base( "CK.StObj.Engine.Tests.BurnValueAttributeImpl, CK.StObj.Engine.Tests" )
+    {
+    }
+}
+
+/// <summary>
+/// Burns a value in the generated code of the App, then reads the generated code once the App ends.
+/// </summary>
+[ReaDI]
+public sealed class BurnValueAttributeImpl : EngineAttributeImpl<ICachedType, BurnValueAttribute>
+{
+    public static string? GeneratedCode;
+
+    [ReaDI]
+    public void Burn( IActivityMonitor monitor, AppGenContext app, CompiledConfigurationBuilder compiled )
+    {
+        compiled.Add( monitor, "Test:Burnt", "42" ).ShouldBeTrue();
+        // The same value twice is fine, another value is an error.
+        compiled.Add( monitor, "Test:Burnt", "42" ).ShouldBeTrue();
+    }
+
+    [ReaDI]
+    public void ReadCode( Ending<AppGenContext> app ) => GeneratedCode = app.Value.Code.GetGlobalSource();
+}
+
 [TestFixture]
 public class EngineHandlersTests
 {
@@ -125,6 +155,20 @@ public class EngineHandlersTests
 
     [LegacyCodeReader]
     public sealed class WithLegacyCodeReader : IRealObject { }
+
+    [BurnValue]
+    public sealed class WithBurnValue : IRealObject { }
+
+    [Test]
+    public async Task a_handler_burns_a_value_before_the_map_is_generated_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
+        configuration.ForceRun = true;
+        configuration.FirstBinPath.Types.Add( typeof( WithBurnValue ) );
+        BurnValueAttributeImpl.GeneratedCode = null;
+        await configuration.RunSuccessfullyAsync();
+        BurnValueAttributeImpl.GeneratedCode.ShouldNotBeNull().ShouldContain( "new( \"Test:Burnt\", \"42\" )," );
+    }
 
     [SetUp]
     public void ClearCalls() => TraceHandlerAttributeImpl.Calls.Clear();

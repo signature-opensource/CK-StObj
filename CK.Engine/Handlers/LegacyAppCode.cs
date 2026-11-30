@@ -31,6 +31,13 @@ public sealed class LegacyAppCode
     public IRunningBinPathGroup Group => _engine.Groups[_groupIndex];
 
     /// <summary>
+    /// Gets the service container of the legacy code generation of the App: what its generators published (the
+    /// <c>IPocoTypeSystem</c>, a TypeScript package selection...). This is an escape hatch: a service is not a typed
+    /// readiness, it becomes a product when its engine returns it as one.
+    /// </summary>
+    public ISimpleServiceContainer Services => _engine.GetServices( _groupIndex );
+
+    /// <summary>
     /// Sets the signature of the source code of the App, once computed.
     /// </summary>
     /// <param name="runSignature">The signature.</param>

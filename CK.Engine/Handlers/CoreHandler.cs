@@ -21,6 +21,17 @@ sealed class CoreHandler
     public ImmutableArray<AppGenContext> OpenApps( GenContext gen ) => gen.Apps;
 
     /// <summary>
+    /// The values burnt in the code of an App: the ones of the App builder (the values of a group are the same in its
+    /// BinPaths), completed by the handlers that take it, closed by the map generator.
+    /// </summary>
+    [ReaDI]
+    public CompiledConfigurationBuilder CreateCompiledConfiguration( AppGenContext app )
+    {
+        var configuration = app.Group.Configurations[0];
+        return new CompiledConfigurationBuilder( configuration.CompiledValues, configuration.CompiledLocks );
+    }
+
+    /// <summary>
     /// Signs, saves (the <c>G0.cs</c>) and compiles (or parses) the source code of an App, according to
     /// the <see cref="IRunningBinPathGroup.SaveSource"/> and <see cref="IRunningBinPathGroup.CompileOption"/>.
     /// The source code of the purely unified App is not used.

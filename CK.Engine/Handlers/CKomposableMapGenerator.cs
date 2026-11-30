@@ -15,41 +15,41 @@ sealed class CKomposableMapGenerator
 {
     /// <summary>
     /// The <see cref="ICKomposableMap.CompiledConfiguration"/>: the values burnt by the App builder in the BinPath
-    /// (<see cref="BinPathConfiguration.CompiledValues"/> and <see cref="BinPathConfiguration.CompiledLocks"/>), as
-    /// literals.
+    /// (<see cref="BinPathConfiguration.CompiledValues"/> and <see cref="BinPathConfiguration.CompiledLocks"/>) and by
+    /// the handlers (see <see cref="CompiledConfigurationBuilder"/>), as literals. It closes the builder: it is called
+    /// once every handler that takes it has been called.
     /// </summary>
     [ReaDI]
-    public void GenerateCompiledConfiguration( IActivityMonitor monitor, AppGenContext app, LegacyAppCode legacy )
+    public void GenerateCompiledConfiguration( IActivityMonitor monitor, AppGenContext app, LegacyAppCode legacy, Closed<CompiledConfigurationBuilder> compiled )
     {
         // The purely unified group is not an App: it has no map.
         if( app.IsUnifiedPure ) return;
         var root = legacy.RootType;
-        // The values burnt in the code are part of the key of a group: its BinPaths have the same ones.
-        var configuration = app.Group.Configurations[0];
+        var configuration = compiled.Value;
         root.NewLine()
             .Append( "static readonly global::CK.Core.CompiledConfiguration _compiledConfiguration = " );
-        if( configuration.CompiledValues.Count == 0 && configuration.CompiledLocks.Count == 0 )
+        if( configuration.Values.Count == 0 && configuration.Locks.Count == 0 )
         {
             root.Append( "global::CK.Core.CompiledConfiguration.Empty;" ).NewLine();
         }
         else
         {
             root.Append( "new global::CK.Core.CompiledConfiguration( new global::System.Collections.Generic.KeyValuePair<string, string>[] {" ).NewLine();
-            foreach( var (path, value) in configuration.CompiledValues.OrderBy( kv => kv.Key, StringComparer.OrdinalIgnoreCase ) )
+            foreach( var (path, value) in configuration.Values.OrderBy( kv => kv.Key, StringComparer.OrdinalIgnoreCase ) )
             {
                 root.Append( "new( " ).AppendSourceString( path ).Append( ", " ).AppendSourceString( value ).Append( " )," ).NewLine();
             }
             root.Append( "}, new string[] {" );
-            foreach( var l in configuration.CompiledLocks.Order( StringComparer.OrdinalIgnoreCase ) )
+            foreach( var l in configuration.Locks.Order( StringComparer.OrdinalIgnoreCase ) )
             {
                 root.AppendSourceString( l ).Append( ", " );
             }
             root.Append( "} );" ).NewLine();
         }
         root.Append( "public global::CK.Core.CompiledConfiguration CompiledConfiguration => _compiledConfiguration;" ).NewLine();
-        if( configuration.CompiledValues.Count > 0 )
+        if( configuration.Values.Count > 0 )
         {
-            monitor.Info( $"{configuration.CompiledValues.Count} configuration value(s) burnt: '{configuration.CompiledValues.Keys.Order( StringComparer.OrdinalIgnoreCase ).Concatenate( "', '" )}'." );
+            monitor.Info( $"{configuration.Values.Count} configuration value(s) burnt: '{configuration.Values.Keys.Order( StringComparer.OrdinalIgnoreCase ).Concatenate( "', '" )}'." );
         }
     }
 }

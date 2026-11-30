@@ -194,6 +194,18 @@ public sealed class StObjEngine : IDisposable
     }
 
     /// <summary>
+    /// Gets the service container of the code generation of a group: the services that its generators published (the
+    /// <c>IPocoTypeSystem</c>, a TypeScript package selection...). It lives as long as the run.
+    /// </summary>
+    /// <param name="groupIndex">The index of the group in the <see cref="Groups"/>.</param>
+    /// <returns>The service container of the group.</returns>
+    public ISimpleServiceContainer GetServices( int groupIndex )
+    {
+        Throw.CheckState( _runContext != null );
+        return _runContext.AllBinPaths[groupIndex].ServiceContainer;
+    }
+
+    /// <summary>
     /// Sets the signature of the source code of a group, computed by CK.Engine.
     /// </summary>
     /// <param name="groupIndex">The index of the group in the <see cref="Groups"/>.</param>
