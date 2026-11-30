@@ -138,6 +138,54 @@ public sealed class BurnValueAttributeImpl : EngineAttributeImpl<ICachedType, Bu
     public void ReadCode( Ending<AppGenContext> app ) => GeneratedCode = app.Value.Code.GetGlobalSource();
 }
 
+[AttributeUsage( AttributeTargets.Class )]
+public sealed class PocoRegistrarAttribute : EngineAttribute
+{
+    public PocoRegistrarAttribute()
+        : base( "CK.StObj.Engine.Tests.PocoRegistrarAttributeImpl, CK.StObj.Engine.Tests" )
+    {
+    }
+}
+
+/// <summary>
+/// Contributes to the Poco type system builder of the App: called before the lock.
+/// </summary>
+[ReaDI]
+public sealed class PocoRegistrarAttributeImpl : EngineAttributeImpl<ICachedType, PocoRegistrarAttribute>
+{
+    [ReaDI]
+    public void Register( IActivityMonitor monitor, AppGenContext app, PocoTypeSystemBuilder builder )
+    {
+        builder.IsLocked.ShouldBeFalse();
+        builder.RegisterOblivious( monitor, typeof( List<Guid> ) ).ShouldNotBeNull();
+        lock( TraceHandlerAttributeImpl.Calls ) TraceHandlerAttributeImpl.Calls.Add( $"Register {app.Group.GroupName}" );
+    }
+}
+
+[AttributeUsage( AttributeTargets.Class )]
+public sealed class PocoReaderAttribute : EngineAttribute
+{
+    public PocoReaderAttribute()
+        : base( "CK.StObj.Engine.Tests.PocoReaderAttributeImpl, CK.StObj.Engine.Tests" )
+    {
+    }
+}
+
+/// <summary>
+/// Takes the locked Poco type system of the App: the legacy code generation saw the same one.
+/// </summary>
+[ReaDI]
+public sealed class PocoReaderAttributeImpl : EngineAttributeImpl<ICachedType, PocoReaderAttribute>
+{
+    [ReaDI]
+    public void Read( AppGenContext app, IPocoTypeSystem typeSystem, LegacyAppCode legacy )
+    {
+        typeSystem.FindByType( typeof( List<Guid> ) ).ShouldNotBeNull();
+        legacy.Services.GetService( typeof( IPocoTypeSystem ) ).ShouldBeSameAs( typeSystem );
+        lock( TraceHandlerAttributeImpl.Calls ) TraceHandlerAttributeImpl.Calls.Add( $"Read {app.Group.GroupName}" );
+    }
+}
+
 [TestFixture]
 public class EngineHandlersTests
 {
@@ -158,6 +206,23 @@ public class EngineHandlersTests
 
     [BurnValue]
     public sealed class WithBurnValue : IRealObject { }
+
+    [PocoReader]
+    public sealed class WithPocoReader : IRealObject { }
+
+    [PocoRegistrar]
+    public sealed class WithPocoRegistrar : IRealObject { }
+
+    [Test]
+    public async Task a_handler_registers_a_Poco_type_that_a_later_handler_sees_in_the_locked_type_system_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
+        configuration.ForceRun = true;
+        // The reader is before the registrar in the default order (the names of their types).
+        configuration.FirstBinPath.Types.Add( typeof( WithPocoReader ), typeof( WithPocoRegistrar ) );
+        await configuration.RunSuccessfullyAsync();
+        TraceHandlerAttributeImpl.Calls.ShouldBe( ["Register First", "Read First"] );
+    }
 
     [Test]
     public async Task a_handler_burns_a_value_before_the_map_is_generated_Async()

@@ -18,7 +18,9 @@ sealed partial class PocoSerializableServiceEngineImpl : ICSCodeGeneratorWithFin
 
     /// <inheritdoc />
     /// <remarks>
-    /// Starting point that creates the PocoDirectory_CK type and then <see cref="WaitForLockedTypeSystem"/>.
+    /// Creates the PocoDirectory_CK type and the serialization model (the names, the "AllSerializable" and "AllExchangeable"
+    /// filters) from the Poco type system, locked before the code generation, and publishes the
+    /// <see cref="IPocoSerializationServiceEngine"/>.
     /// </remarks>
     public CSCodeGenerationResult Implement( IActivityMonitor monitor, ICSCodeGenerationContext c )
     {
@@ -42,21 +44,12 @@ sealed partial class PocoSerializableServiceEngineImpl : ICSCodeGeneratorWithFin
                          .Append( "ExchangeableRuntimeFilter IPocoDirectoryExchangeGenerated.GetRuntimeFilter( string name ) => GetExchangeableRuntimeFilter( name );" ).NewLine();
         }
 
-        // Wait for the type system to be locked.
-        return new CSCodeGenerationResult( nameof( WaitForLockedTypeSystem ) );
-    }
-
-    CSCodeGenerationResult WaitForLockedTypeSystem( IActivityMonitor monitor, ICSCodeGenerationContext c, IPocoTypeSystemBuilder typeSystemBuilder )
-    {
-        if( !typeSystemBuilder.IsLocked )
-        {
-            return new CSCodeGenerationResult( nameof( WaitForLockedTypeSystem ) );
-        }
-        monitor.Trace( $"PocoTypeSystemBuilder is locked: Registering the IPocoSerializableServiceEngine. Serialization code generation can start." );
+        // The type system is locked by the engine before the code generation (CK.Poco.Engine's PocoTypeSystemHandler).
+        _pocoTypeSystem = (IPocoTypeSystem?)c.CurrentRun.ServiceContainer.GetService( typeof( IPocoTypeSystem ) );
+        Throw.CheckState( "The Poco type system is locked before the code generation.", _pocoTypeSystem != null );
+        monitor.Trace( $"Registering the IPocoSerializableServiceEngine. Serialization code generation can start." );
         _registeredFilters = new List<(int, string, IPocoTypeSet)>();
         _indexes = null;
-        // Gets the type system by locking again the builder.
-        _pocoTypeSystem = typeSystemBuilder.Lock( monitor );
         _nameMap = new PocoTypeNameMap( _pocoTypeSystem.SetManager.AllSerializable );
 
         // Generate the "AllSerializable" and "AllExchangeable" runtime type filter.

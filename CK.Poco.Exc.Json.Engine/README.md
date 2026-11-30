@@ -12,8 +12,9 @@ public static class CommonPocoJsonSupport
 ```
 This common code generator then:
 - Registers itself as the `IPocoJsonService` so that other engines can know the Json names if they need them. 
-- Waits for the PocoTypeSystem to be locked (this waits until no new types have  been registered into 
-  the [IPocoTypeSystem](https://github.com/signature-opensource/CK-Engine/blob/stable/CK.Poco.Engine/IPocoTypeSystem.cs) (CK.Poco.Engine) by other code generators
+- Waits for the `IPocoSerializationServiceEngine` (CK.Poco.Exchange.Engine): it is built from the
+  [IPocoTypeSystem](https://github.com/signature-opensource/CK-Engine/blob/stable/CK.Poco.Engine/IPocoTypeSystem.cs)
+  (CK.Poco.Engine), locked by the engine before the code generation.
 - Builds the names that will be used for types (thanks to the [ExchangeableTypeNameBuilder](../CK.Poco.Exchange.Engine/ExchangeableTypeNameBuilder.cs) 
   in CK.Poco.Exchange.Engine).
 - Creates the `CK.Poco.Exc.JsonGen` namespace and the 2 internal generated static classes `Exporter` and `Importer` 

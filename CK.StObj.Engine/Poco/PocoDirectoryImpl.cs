@@ -17,10 +17,6 @@ namespace CK.Setup;
 /// </summary>
 public sealed class PocoDirectoryImpl : CSCodeGeneratorType
 {
-    [AllowNull] IPocoTypeSystemBuilder _typeSystemBuilder;
-    [AllowNull] ICSCodeGenerationContext _context;
-    [AllowNull] ITypeScopePart _finalTypeIndex;
-    int _lastRegistrationCount;
 
     /// <summary>
     /// Generates the <paramref name="scope"/> that is the PocoDirectory_CK class and
@@ -31,8 +27,8 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
     /// <param name="c">Code generation context.</param>
     /// <param name="scope">The PocoDirectory_CK type scope.</param>
     /// <returns>
-    /// Always a continuation on a private CheckNoMoreRegisteredPocoTypes that monitors the IPocoTypeSystemBuilder for new types
-    /// and calls <see cref="IPocoTypeSystemBuilder.Lock(IActivityMonitor)"/> when no new types appeared.
+    /// The result: the Poco type system is locked before the code generation (it is in the service container), the
+    /// code is generated at once.
     /// </returns>
     public override CSCodeGenerationResult Implement( IActivityMonitor monitor, Type classType, ICSCodeGenerationContext c, ITypeScope scope )
     {
@@ -41,21 +37,17 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
         // Let the PocoDirectory_CK be sealed.
         scope.Definition.Modifiers |= Modifiers.Sealed;
 
-        _context = c;
-        _typeSystemBuilder = c.Assembly.GetPocoTypeSystemBuilder();
-        Throw.DebugAssert( "The IPocoTypeSystem is also available at the GeneratedBinPath.", _typeSystemBuilder == c.CurrentRun.ServiceContainer.GetService( typeof( IPocoTypeSystemBuilder ) ) );
+        var typeSystemBuilder = c.Assembly.GetPocoTypeSystemBuilder();
+        Throw.DebugAssert( "The IPocoTypeSystemBuilder is also available at the GeneratedBinPath.", typeSystemBuilder == c.CurrentRun.ServiceContainer.GetService( typeof( IPocoTypeSystemBuilder ) ) );
+        // The type system has been locked by the engine before the code generation (CK.Poco.Engine's PocoTypeSystemHandler).
+        var ts = (IPocoTypeSystem?)c.CurrentRun.ServiceContainer.GetService( typeof( IPocoTypeSystem ) );
+        Throw.CheckState( "The Poco type system is locked before the code generation.", ts != null && typeSystemBuilder.IsLocked );
 
         var pocoStubs = c.Assembly.GetPocoStubs();
-        var primaries = _typeSystemBuilder.FindByType<IAbstractPocoType>( typeof( IPoco ) )!.NonNullable.PrimaryPocoTypes;
-        // Catches the current registration count.
-        _lastRegistrationCount = _typeSystemBuilder.Count;
-        monitor.Trace( $"PocoTypeSystem has initially {_lastRegistrationCount} registered types." );
+        var primaries = ts.FindByType<IAbstractPocoType>( typeof( IPoco ) )!.NonNullable.PrimaryPocoTypes;
+        monitor.Trace( $"PocoTypeSystem has {typeSystemBuilder.Count} registered types." );
 
-        // One can immediately generate the Poco related code: poco are registered
-        // during PocoTypeSystem initialization. Only other types (collection, records, etc.)
-        // can be registered later.
-        // Those extra types don't impact the Poco code.
-        ImplementPocoRequiredSupport( monitor, _typeSystemBuilder, scope.Workspace );
+        ImplementPocoRequiredSupport( monitor, typeSystemBuilder, scope.Workspace );
 
         // Finds or creates the PocoDirectory_CK class.
         scope.GeneratedByComment().NewLine()
@@ -66,7 +58,7 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
              // The _factories field 
              .Append( "static readonly Dictionary<string,IPocoFactory> _factoriesN = new Dictionary<string,IPocoFactory>( " ).Append( primaries.Sum( p => p.ExternalName != null ? 1 + p.ExternalName.PreviousNames.Count : 0 ) ).Append( " );" ).NewLine()
              .Append( "static readonly Dictionary<Type,IPocoFactory> _factoriesT = new Dictionary<Type,IPocoFactory>( " ).Append( primaries.Sum( p => 1 + p.SecondaryTypes.Count() ) ).Append( " );" ).NewLine()
-             .CreatePart( out _finalTypeIndex )
+             .CreatePart( out var finalTypeIndex )
              .Append( "public override IPocoFactory Find( string name ) => _factoriesN.GetValueOrDefault( name );" ).NewLine()
              .Append( "public override IPocoFactory Find( Type t ) => _factoriesT.GetValueOrDefault( t );" ).NewLine()
              .Append( "internal static void Register( IPocoFactory f )" )
@@ -78,9 +70,6 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
              .Append( "_factoriesT.Add( f.PocoClassType, f );" ).NewLine()
              .CloseBlock();
 
-        // If there is no families, then we'll generate nothing but we
-        // wait for any other type registration in the builder in order to
-        // lock it and publish the type system.
         foreach( var pocoType in primaries )
         {
             // The IPoco interfaces of the family: the primary is the first one.
@@ -269,7 +258,22 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
                    .NewLine();
             }
         }
-        return new CSCodeGenerationResult( nameof( CheckNoMoreRegisteredPocoTypes ) );
+        ImplementFinalTypeIndex( finalTypeIndex, ts );
+        return new PocoCopyGenerator( monitor, c, ts ).Run()
+                ? CSCodeGenerationResult.Success
+                : CSCodeGenerationResult.Failed;
+    }
+
+    static void ImplementFinalTypeIndex( ITypeScopePart finalTypeIndex, IPocoTypeSystem ts )
+    {
+        finalTypeIndex.GeneratedByComment( "Public access for code generator (will be a Frozen, readonly dictionary in .NET8)." )
+                      .Append( "public static readonly Dictionary<Type,int> NonNullableFinalTypes = new Dictionary<Type,int>( " ).Append( ts.NonNullableFinalTypes.Count ).Append( " ) {" ).NewLine();
+        foreach( var type in ts.NonNullableFinalTypes )
+        {
+            finalTypeIndex.Append( "{typeof(" ).Append( type.ImplTypeName ).Append( ")," ).Append( type.Index ).Append( "}," ).NewLine();
+        }
+        finalTypeIndex.Append( "};" ).NewLine()
+                      .Append( "public override int GetNonNullableFinalTypeIndex( Type t ) => NonNullableFinalTypes.GetValueOrDefault( t, -1 );" ).NewLine();
     }
 
     static void ImplementPocoRequiredSupport( IActivityMonitor monitor, IPocoTypeSystemBuilder pocoTypeSystem, ICodeWorkspace workspace )
@@ -603,45 +607,5 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
 
         t.Append( "IEnumerator<KeyValuePair<" ).Append( k ).Append( ", " ).Append( abstractTypeName ).Append( ">> IEnumerable<KeyValuePair<" ).Append( k ).Append( "," ).Append( abstractTypeName ).Append( ">>.GetEnumerator()" ).NewLine()
          .Append( "=> ((IEnumerable<KeyValuePair<" ).Append( k ).Append( ", " ).Append( actualTypeName ).Append( ">>)this).Select( kv => KeyValuePair.Create( kv.Key, (" ).Append( abstractTypeName ).Append( ")kv.Value ) ).GetEnumerator();" ).NewLine();
-    }
-
-    CSCodeGenerationResult CheckNoMoreRegisteredPocoTypes( IActivityMonitor monitor )
-    {
-        var newCount = _typeSystemBuilder.Count;
-        if( newCount != _lastRegistrationCount )
-        {
-            monitor.Trace( $"PocoTypeSystemBuilder has {newCount - _lastRegistrationCount} new types. Deferring Lock." );
-            _lastRegistrationCount = newCount;
-            return new CSCodeGenerationResult( nameof( CheckNoMoreRegisteredPocoTypes ) );
-        }
-        // This is the mess (again) of the attribute cache...
-        // This MUST disappear with ReaDI: the attribute Impl should simply depends on the IPocoTypeSystemBuilder
-        // and the constructor can even do the job inline (errors would then be tracked through the monitor) or
-        // a Execute method should be implemented...
-        foreach( var a in _context.CurrentRun.EngineMap.AllTypesAttributesCache.Values.SelectMany( c => c.GetAllCustomAttributes( typeof( RegisterPocoTypeAttribute ) ) ) )
-        {
-            if( _typeSystemBuilder.RegisterOblivious( monitor, ((RegisterPocoTypeAttribute)a).Type ) == null )
-            {
-                return CSCodeGenerationResult.Failed;
-            }
-        }
-        monitor.Info( $"PocoTypeSystemBuilder has no new types, code generation that requires the PocoTypeSystem can start." );
-        IPocoTypeSystem ts = _typeSystemBuilder.Lock( monitor );
-
-        _finalTypeIndex.GeneratedByComment( "Public access for code generator (will be a Frozen, readonly dictionary in .NET8)." )
-                       .Append( "public static readonly Dictionary<Type,int> NonNullableFinalTypes = new Dictionary<Type,int>( " ).Append( ts.NonNullableFinalTypes.Count ).Append( " ) {" ).NewLine();
-        foreach( var type in ts.NonNullableFinalTypes )
-        {
-            _finalTypeIndex.Append( "{typeof(" ).Append( type.ImplTypeName ).Append( ")," ).Append( type.Index ).Append( "}," ).NewLine();
-        }
-        _finalTypeIndex.Append( "};" ).NewLine()
-                       .Append( "public override int GetNonNullableFinalTypeIndex( Type t ) => NonNullableFinalTypes.GetValueOrDefault( t, -1 );" ).NewLine();
-
-        if( !new PocoCopyGenerator( monitor, _context, ts ).Run() )
-        {
-            return CSCodeGenerationResult.Failed;
-        }
-        _context.CurrentRun.ServiceContainer.Add( ts );
-        return CSCodeGenerationResult.Success;
     }
 }

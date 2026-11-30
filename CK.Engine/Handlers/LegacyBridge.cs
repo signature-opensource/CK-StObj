@@ -43,12 +43,31 @@ sealed class LegacyBridge : IDisposable
     }
 
     /// <summary>
-    /// Generates the code of the legacy engine in the App's workspace (the <c>CK.StObj.GeneratedRootContext</c> among others).
+    /// Returns the Poco type system builder of the App: the legacy collect has initialized it (the Poco families) and
+    /// emitted the Poco stubs. The actions that take it register their types, then the <see cref="PocoTypeSystemHandler"/>
+    /// locks it.
     /// </summary>
     [ReaDI]
-    public LegacyAppCode? GenerateCode( IActivityMonitor monitor, AppGenContext app, GenContext gen, LegacyCollect collected )
+    public PocoTypeSystemBuilder? GetPocoTypeSystemBuilder( IActivityMonitor monitor, AppGenContext app, GenContext gen, LegacyCollect collected )
     {
         int groupIndex = gen.Apps.IndexOf( app );
+        if( _engine.Groups[groupIndex].PocoTypeSystemBuilder is not PocoTypeSystemBuilder builder )
+        {
+            monitor.Error( $"The legacy engine has no Poco type system builder for the {app}." );
+            return null;
+        }
+        return builder;
+    }
+
+    /// <summary>
+    /// Generates the code of the legacy engine in the App's workspace (the <c>CK.StObj.GeneratedRootContext</c> among others).
+    /// The locked Poco type system is available to the legacy code generators in the service container of the App.
+    /// </summary>
+    [ReaDI]
+    public LegacyAppCode? GenerateCode( IActivityMonitor monitor, AppGenContext app, GenContext gen, LegacyCollect collected, IPocoTypeSystem pocoTypeSystem )
+    {
+        int groupIndex = gen.Apps.IndexOf( app );
+        _engine.GetServices( groupIndex ).Add<IPocoTypeSystem>( pocoTypeSystem );
         if( !_engine.GenerateCode( groupIndex ) )
         {
             monitor.Error( $"The legacy engine failed to generate the code of the {app}." );

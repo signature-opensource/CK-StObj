@@ -10,30 +10,12 @@ using System.IO;
 namespace CK.Setup;
 
 /// <summary>
-/// The actions of CK.Engine itself: it opens the Apps and, once an App is closed, signs, saves and compiles its source code.
+/// The action of CK.Engine itself: once an App is closed, it signs, saves and compiles its source code. The Apps are
+/// opened by the <see cref="EngineCoreHandler"/> (CK.Engine.Core).
 /// </summary>
 [ReaDI]
 sealed class CoreHandler
 {
-    /// <summary>
-    /// Opens the Apps, the unified one first.
-    /// </summary>
-    [ReaDI]
-    public ImmutableArray<AppGenContext> OpenApps( GenContext gen ) => gen.Apps;
-
-    /// <summary>
-    /// The values burnt in the code of an App: the ones of the App builder (the values of a group are the same in its
-    /// BinPaths), completed by the handlers that take it, closed by the map generator.
-    /// </summary>
-    [ReaDI]
-    public CompiledConfigurationBuilder CreateCompiledConfiguration( AppGenContext app )
-    {
-        // The purely unified group has no BinPath of its own (and no map).
-        if( app.IsUnifiedPure ) return new CompiledConfigurationBuilder( new Dictionary<string, string?>(), Array.Empty<string>() );
-        var configuration = app.Group.Configurations[0];
-        return new CompiledConfigurationBuilder( configuration.CompiledValues, configuration.CompiledLocks );
-    }
-
     /// <summary>
     /// Signs, saves (the <c>G0.cs</c>) and compiles (or parses) the source code of an App, according to
     /// the <see cref="IRunningBinPathGroup.SaveSource"/> and <see cref="IRunningBinPathGroup.CompileOption"/>.
