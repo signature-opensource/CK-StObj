@@ -8,7 +8,6 @@ namespace CK.Setup;
 
 sealed partial class PocoTypeSystem : IPocoTypeSystem
 {
-    readonly IPocoDirectory _pocoDirectory;
     readonly IReadOnlyList<IPocoType> _allTypes;
     readonly IReadOnlyList<IPocoType> _nonNullableTypes;
     readonly Dictionary<object, IPocoType> _typeCache;
@@ -24,8 +23,7 @@ sealed partial class PocoTypeSystem : IPocoTypeSystem
     // from any empty set.
     PocoTypeRawSet? _zeros;
 
-    internal PocoTypeSystem( IPocoDirectory pocoDirectory,
-                             IReadOnlyList<IPocoType> allTypes,
+    internal PocoTypeSystem( IReadOnlyList<IPocoType> allTypes,
                              IReadOnlyList<IPocoType> nonNullableTypes,
                              ImmutableArray<IPocoType> finalTypes,
                              Dictionary<object, IPocoType> typeCache,
@@ -33,7 +31,6 @@ sealed partial class PocoTypeSystem : IPocoTypeSystem
                              HashSet<IPocoType>? notSerializable,
                              HashSet<IPocoType>? notExchangeable )
     {
-        _pocoDirectory = pocoDirectory;
         _allTypes = allTypes;
         _nonNullableTypes = nonNullableTypes;
         _typeCache = typeCache;
@@ -78,8 +75,6 @@ sealed partial class PocoTypeSystem : IPocoTypeSystem
             _emptyExchangableTypeSet = new RootNone( this, true, true, true, _allExchangeableTypeSet.Contains );
         }
     }
-
-    public IPocoDirectory PocoDirectory => _pocoDirectory;
 
     public IReadOnlyList<IPocoType> AllTypes => _allTypes;
 

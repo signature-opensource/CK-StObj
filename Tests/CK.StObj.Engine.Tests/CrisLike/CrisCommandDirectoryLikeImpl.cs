@@ -22,7 +22,8 @@ public partial class CrisCommandDirectoryLikeImpl : CSCodeGeneratorType
                                         Type classType,
                                         ICSCodeGenerationContext c,
                                         ITypeScope scope,
-                                        IPocoDirectory poco
+                                        IPocoTypeSystemBuilder typeSystem,
+                                        PocoStubs pocoStubs
                                         // This is where other required services can come...
                                         //  Setup.Json.JsonSerializationCodeGen? json = null
                                         )
@@ -31,11 +32,9 @@ public partial class CrisCommandDirectoryLikeImpl : CSCodeGeneratorType
 
         // In real Cris, there is a CommandRegistry that registers the commands/handlers/service etc. into an intermediate Entry descriptor
         // with the final (most specific) TResult.
-        // Here we shortcut the process and work with the basic IPocoRootInfo:
-        if( !poco.OtherInterfaces.TryGetValue( typeof( ICommand ), out IReadOnlyList<IPocoFamilyInfo>? commandPocos ) )
-        {
-            commandPocos = Array.Empty<IPocoFamilyInfo>();
-        }
+        // Here we shortcut the process and work with the primary Poco types that implement the ICommand:
+        IReadOnlyList<IPrimaryPocoType> commandPocos = typeSystem.FindByType<IAbstractPocoType>( typeof( ICommand ) )?.NonNullable.PrimaryPocoTypes
+                                                       ?? Array.Empty<IPrimaryPocoType>();
 
         CodeWriterExtensions.Append( scope, "public " ).Append( scope.Name ).Append( "() : base( CreateCommands() ) {}" ).NewLine();
 
@@ -46,7 +45,7 @@ public partial class CrisCommandDirectoryLikeImpl : CSCodeGeneratorType
         int idx = 0;
         foreach( var e in commandPocos )
         {
-            var f = c.Assembly.Code.Global.FindOrCreateAutoImplementedClass( monitor, e.PocoFactoryClass );
+            var f = c.Assembly.Code.Global.FindOrCreateAutoImplementedClass( monitor, pocoStubs.GetPocoFactoryClass( e ) );
             f.Definition.BaseTypes.Add( new ExtendedTypeName( "ICrisPocoModel" ) );
             f.Append( "public Type CommandType => PocoClassType;" ).NewLine()
              .Append( "public int CommandIdx => " ).Append( idx++ ).Append( ";" ).NewLine()
@@ -54,7 +53,7 @@ public partial class CrisCommandDirectoryLikeImpl : CSCodeGeneratorType
              .Append( "ICrisPoco ICrisPocoModel.Create() => (ICrisPoco)Create();" ).NewLine();
 
             // The CommandModel is the _factory field.
-            var p = c.Assembly.Code.Global.FindOrCreateAutoImplementedClass( monitor, e.PocoClass );
+            var p = c.Assembly.Code.Global.FindOrCreateAutoImplementedClass( monitor, pocoStubs.GetPocoClass( e ) );
             p.Append( "public ICrisPocoModel CrisPocoModel => _factory;" ).NewLine();
 
             scope.Append( p.FullName ).Append( "._factory," ).NewLine();

@@ -4,15 +4,21 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 
 namespace CK.Setup;
 
 partial class PocoType
 {
-    internal static PrimaryPocoType CreatePrimaryPoco( PocoTypeSystemBuilder s, IPocoFamilyInfo family )
+    internal static PrimaryPocoType CreatePrimaryPoco( PocoTypeSystemBuilder s,
+                                                       Type primaryInterface,
+                                                       ExternalNameAttribute? externalName,
+                                                       Type? closureInterface,
+                                                       bool isClosedPoco,
+                                                       IReadOnlyList<PropertyInfo> externallyImplementedProperties )
     {
-        return new PrimaryPocoType( s, family, family.PrimaryInterface.PocoInterface );
+        return new PrimaryPocoType( s, primaryInterface, externalName, closureInterface, isClosedPoco, externallyImplementedProperties );
     }
 
     internal sealed class PrimaryPocoType : PocoType, IPrimaryPocoType
@@ -30,7 +36,11 @@ partial class PocoType
 
             public new PrimaryPocoType NonNullable => Unsafe.As<PrimaryPocoType>( base.NonNullable );
 
-            public IPocoFamilyInfo FamilyInfo => NonNullable.FamilyInfo;
+            public Type? ClosureInterface => NonNullable.ClosureInterface;
+
+            public bool IsClosedPoco => NonNullable.IsClosedPoco;
+
+            public IReadOnlyList<PropertyInfo> ExternallyImplementedProperties => NonNullable.ExternallyImplementedProperties;
 
             public IReadOnlyList<IPrimaryPocoField> Fields => NonNullable.Fields;
 
@@ -114,7 +124,11 @@ partial class PocoType
         }
 
         readonly IPocoFieldDefaultValue _def;
-        readonly IPocoFamilyInfo _familyInfo;
+        readonly ExternalNameAttribute? _externalName;
+        readonly Type? _closureInterface;
+        readonly IReadOnlyList<PropertyInfo> _externallyImplementedProperties;
+        readonly string _implTypeName;
+        readonly bool _isClosedPoco;
         [AllowNull] PrimaryPocoField[] _fields;
         ISecondaryPocoType[] _secondaryTypes;
         string _ctorCode;
@@ -122,20 +136,27 @@ partial class PocoType
         [AllowNull] AllAbstractHolder _allAbstractHolder;
 
         public PrimaryPocoType( PocoTypeSystemBuilder s,
-                                IPocoFamilyInfo family,
-                                Type primaryInterface )
+                                Type primaryInterface,
+                                ExternalNameAttribute? externalName,
+                                Type? closureInterface,
+                                bool isClosedPoco,
+                                IReadOnlyList<PropertyInfo> externallyImplementedProperties )
             : base( s, primaryInterface, primaryInterface.ToCSharpName(), PocoTypeKind.PrimaryPoco, static t => new Null( t ) )
         {
-            _familyInfo = family;
+            _externalName = externalName;
+            _closureInterface = closureInterface;
+            _isClosedPoco = isClosedPoco;
+            _externallyImplementedProperties = externallyImplementedProperties;
+            _implTypeName = GetPocoClassFullName( primaryInterface );
             // The full name is the ImplTypeName. This works because the generated type is not a nested type (and not a generic of course).
-            Throw.DebugAssert( !family.PocoClass.FullName!.Contains( '+' ) );
-            _def = new FieldDefaultValue( $"new {family.PocoClass.FullName}()" );
+            Throw.DebugAssert( !_implTypeName.Contains( '+' ) );
+            _def = new FieldDefaultValue( $"new {_implTypeName}()" );
             _secondaryTypes = Array.Empty<ISecondaryPocoType>();
             // Constructor will remain the empty string when all fields are DefaultValueInfo.IsAllowed (their C# default value).
             _ctorCode = string.Empty;
-            if( _familyInfo.ExternalName != null )
+            if( _externalName != null )
             {
-                Nullable._extOrCSName = _familyInfo.ExternalName.Name + '?';
+                Nullable._extOrCSName = _externalName.Name + '?';
             }
             else
             {
@@ -147,7 +168,23 @@ partial class PocoType
 
         new Null Nullable => Unsafe.As<Null>( _nullable );
 
-        public IPocoFamilyInfo FamilyInfo => _familyInfo;
+        /// <summary>
+        /// Computes the full name of the Poco class from its primary interface: this is the
+        /// <see cref="DynamicAssemblyExtension.GetAutoImplementedTypeName(IDynamicAssembly, Type)"/> (the
+        /// Poco class stub is emitted with this name).
+        /// </summary>
+        internal static string GetPocoClassFullName( Type primaryInterface )
+        {
+            Throw.DebugAssert( primaryInterface.FullName != null );
+            var n = primaryInterface.FullName.Replace( '+', '_' );
+            return n.EndsWith( "_CK", StringComparison.Ordinal ) ? n : n + "_CK";
+        }
+
+        public Type? ClosureInterface => _closureInterface;
+
+        public bool IsClosedPoco => _isClosedPoco;
+
+        public IReadOnlyList<PropertyInfo> ExternallyImplementedProperties => _externallyImplementedProperties;
 
         public IPrimaryPocoType PrimaryInterface => this;
 
@@ -155,11 +192,11 @@ partial class PocoType
         // Required... C# "Covarint return type" can do better!
         ICompositePocoType ICompositePocoType.ObliviousType => Nullable;
 
-        public ExternalNameAttribute? ExternalName => _familyInfo.ExternalName;
+        public ExternalNameAttribute? ExternalName => _externalName;
 
-        public string ExternalOrCSharpName => _familyInfo.ExternalName?.Name ?? CSharpName;
+        public string ExternalOrCSharpName => _externalName?.Name ?? CSharpName;
 
-        public override string ImplTypeName => _familyInfo.PocoClass.FullName!;
+        public override string ImplTypeName => _implTypeName;
 
         public string CSharpBodyConstructorSourceCode => _ctorCode;
 

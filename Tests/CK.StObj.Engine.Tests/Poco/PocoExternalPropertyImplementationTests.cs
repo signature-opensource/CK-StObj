@@ -25,13 +25,14 @@ public class PocoExternalPropertyImplementationTests
     {
         public CSCodeGenerationResult Implement( IActivityMonitor monitor, ICSCodeGenerationContext c )
         {
-            foreach( var poco in c.Assembly.GetPocoDirectory().Families )
+            var primaries = c.Assembly.GetPocoTypeSystemBuilder().FindByType<IAbstractPocoType>( typeof( IPoco ) )!.NonNullable.PrimaryPocoTypes;
+            foreach( var poco in primaries )
             {
-                foreach( var p in poco.ExternallyImplementedPropertyList )
+                foreach( var p in poco.ExternallyImplementedProperties )
                 {
                     if( p.Name == "GlobalSequence" )
                     {
-                        ITypeScope? tB = c.Assembly.Code.Global.FindOrCreateAutoImplementedClass( monitor, poco.PocoClass );
+                        ITypeScope? tB = c.Assembly.Code.Global.FindOrCreateAutoImplementedClass( monitor, c.Assembly.GetPocoStubs().GetPocoClass( poco ) );
                         tB.Append( "public int GlobalSequence => 45343;" );
                     }
                 }

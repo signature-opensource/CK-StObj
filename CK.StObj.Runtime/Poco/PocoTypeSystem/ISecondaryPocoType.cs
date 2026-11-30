@@ -1,8 +1,8 @@
 namespace CK.Setup;
 
 /// <summary>
-/// Poco extension interface. Corresponds to the <see cref="IPocoFamilyInfo.Interfaces"/>
-/// except the first one that is the <see cref="IPrimaryPocoType"/>.
+/// Poco extension interface: an IPoco interface of a family that is not the <see cref="IPrimaryPocoType"/>.
+/// See <see cref="IPrimaryPocoType.SecondaryTypes"/>.
 /// </summary>
 public interface ISecondaryPocoType : IPocoType
 {

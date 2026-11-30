@@ -117,14 +117,12 @@ public static class DynamicAssemblyExtension
     }
 
     /// <summary>
-    /// Gets the Poco directory.
-    /// This is never null: if an error occurred, <see cref="EmptyPocoDirectory.Default"/> is used.
-    /// Note that if no error but no Poco have been found, an empty result is produced that will not be
-    /// the <see cref="EmptyPocoDirectory.Default"/> instance.
+    /// Gets the Reflection.Emit stub types of the Poco families.
+    /// This is never null: if an error occurred, the stubs are empty.
     /// </summary>
     /// <param name="this">This Dynamic assembly.</param>
-    /// <returns>The Poco directory.</returns>
-    public static IPocoDirectory GetPocoDirectory( this IDynamicAssembly @this ) => (IPocoDirectory)@this.Memory[typeof( IPocoDirectory )]!;
+    /// <returns>The Poco stubs.</returns>
+    public static PocoStubs GetPocoStubs( this IDynamicAssembly @this ) => (PocoStubs)@this.Memory[typeof( PocoStubs )]!;
 
     /// <summary>
     /// Gets the Poco type system.

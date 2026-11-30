@@ -13,7 +13,7 @@ public sealed partial class PocoTypeSystemBuilder
     sealed class PocoPropertyBuilder
     {
         readonly PocoTypeSystemBuilder _system;
-        IPocoPropertyInfo? _props;
+        PocoPropertyInfo? _props;
         IExtPropertyInfo? _bestProperty;
         PocoFieldAccessKind _fieldAccessKind;
         IPocoType? _bestReg;
@@ -25,7 +25,7 @@ public sealed partial class PocoTypeSystemBuilder
             _system = system;
         }
 
-        public PrimaryPocoField? Build( IActivityMonitor monitor, PocoType.PrimaryPocoType p, IPocoPropertyInfo props )
+        public PrimaryPocoField? Build( IActivityMonitor monitor, PocoType.PrimaryPocoType p, PocoPropertyInfo props )
         {
             Throw.DebugAssert( props.DeclaredProperties.All( p => p.HomogeneousNullabilityInfo != null ) );
             _props = props;

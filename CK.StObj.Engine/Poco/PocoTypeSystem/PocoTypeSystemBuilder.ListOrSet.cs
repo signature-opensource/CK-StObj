@@ -1,6 +1,7 @@
 using CK.Core;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 
 namespace CK.Setup;
@@ -277,7 +278,7 @@ public sealed partial class PocoTypeSystemBuilder
                     Throw.DebugAssert( "Set cannot have a IPoco item (IPoco is not hash safe).", isList );
                     // For IPoco, use generated covariant implementations only if needed: if more than one Poco interface exist in the family.
                     // When the family contains only one interface (the primary one and no secondary), the standard List<PrimaryInterface> is fine.
-                    if( Unsafe.As<IPrimaryPocoType>( tI ).FamilyInfo.Interfaces.Count > 1 )
+                    if( Unsafe.As<IPrimaryPocoType>( tI ).SecondaryTypes.Any() )
                     {
                         typeName = EnsurePocoListOrHashSetType( Unsafe.As<IPrimaryPocoType>( tI ), isList, listOrHashSet );
                     }

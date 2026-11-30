@@ -94,7 +94,7 @@ sealed class PocoCopyGenerator
 
     void GeneratePocoClassSupport( IPrimaryPocoType p )
     {
-        var tB = _context.Assembly.Code.Global.FindOrCreateAutoImplementedClass( _monitor, p.FamilyInfo.PocoClass );
+        var tB = _context.Assembly.Code.Global.FindOrCreateAutoImplementedClass( _monitor, _context.Assembly.GetPocoStubs().GetPocoClass( p ) );
         string cls = p.ImplTypeName;
         using var region = tB.Region();
         tB.Append( "IPoco IPocoGeneratedClass.Clone() => Clone_CK();" ).NewLine()

@@ -13,11 +13,6 @@ namespace CK.Setup;
 public interface IPocoTypeSystemBuilder
 {
     /// <summary>
-    /// Gets the low level Poco directory on which this Type System is built.
-    /// </summary>
-    IPocoDirectory PocoDirectory { get; }
-
-    /// <summary>
     /// Gets the total count of registered types (nullables and non nulables).
     /// </summary>
     int Count { get; }

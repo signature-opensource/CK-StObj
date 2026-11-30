@@ -1,8 +1,10 @@
+using System.Collections.Generic;
+
 namespace CK.Setup;
 
 sealed class PrimaryPocoField : IPrimaryPocoField
 {
-    readonly IPocoPropertyInfo _p;
+    readonly PocoTypeSystemBuilder.PocoPropertyInfo _p;
     readonly IPocoType _type;
     readonly PocoType.PrimaryPocoType _owner;
     readonly IPocoType.ITypeRef? _nextRef;
@@ -11,7 +13,7 @@ sealed class PrimaryPocoField : IPrimaryPocoField
     readonly DefaultValueInfo _defInfo;
     readonly PocoFieldAccessKind _fieldAccesskind;
 
-    public PrimaryPocoField( IPocoPropertyInfo p,
+    public PrimaryPocoField( PocoTypeSystemBuilder.PocoPropertyInfo p,
                              IPocoType type,
                              PocoFieldAccessKind fieldAccesskind,
                              PocoType.PrimaryPocoType owner,
@@ -35,13 +37,13 @@ sealed class PrimaryPocoField : IPrimaryPocoField
 
     IPocoType IPocoType.ITypeRef.Owner => _owner;
 
-    public object Originator => _p;
+    public object Originator => _p.DeclaredProperties;
 
     public int Index => _p.Index;
 
     public string Name => _p.Name;
 
-    public IPocoPropertyInfo Property => _p;
+    public IReadOnlyList<IExtPropertyInfo> DeclaredProperties => _p.DeclaredProperties;
 
     public string PrivateFieldName => _privateFieldName;
 

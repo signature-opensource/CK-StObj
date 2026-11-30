@@ -68,20 +68,22 @@ public class PocoTests
     public void poco_marked_with_CKTypeDefiner_are_not_registered()
     {
         var r = TestHelper.GetSuccessfulCollectorResult( [typeof( IThing )] );
-        var poco = r.PocoTypeSystemBuilder.PocoDirectory;
-        Debug.Assert( poco != null, "Since there has been no error." );
-        poco.Families.Count.ShouldBe( 1 );
+        var primaries = r.PocoTypeSystemBuilder.FindByType<IAbstractPocoType>( typeof( IPoco ) )!.NonNullable.PrimaryPocoTypes;
+        primaries.Count.ShouldBe( 1 );
 
-        var TF = poco.Families[0].PocoFactoryClass;
+        var stubs = r.DynamicAssembly.GetPocoStubs();
+        var TF = stubs.GetPocoFactoryClass( primaries[0] );
         var F = Activator.CreateInstance( TF );
         Debug.Assert( F != null );
         var FP = (IPocoFactory)F;
         var PT = FP.PocoClassType;
         PT.ShouldNotBeNull();
 
-        poco.AllInterfaces.Count.ShouldBe( 1 );
-        poco.Find( typeof( IThingBase ) ).ShouldBeNull();
-        poco.Find( typeof( IThing ) ).ShouldNotBeNull();
+        primaries[0].SecondaryTypes.ShouldBeEmpty();
+        stubs.TryFind( typeof( IThingBase ), out _, out _ ).ShouldBeFalse();
+        stubs.TryFind( typeof( IThing ), out var primary, out var pocoClass ).ShouldBeTrue();
+        primary.ShouldBeSameAs( primaries[0] );
+        pocoClass.ShouldBeSameAs( PT );
     }
 
     [Test]

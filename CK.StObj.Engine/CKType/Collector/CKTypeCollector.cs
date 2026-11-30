@@ -19,7 +19,8 @@ public partial class CKTypeCollector : IAutoServiceKindComputeFacade
     readonly IDynamicAssembly _tempAssembly;
     readonly IServiceProvider _serviceProvider;
     readonly ExtMemberInfoFactory _memberInfoFactory;
-    readonly PocoDirectoryBuilder _pocoBuilder;
+    // The registered IPoco interfaces (in registration order): the PocoTypeSystemBuilder discovers the families.
+    readonly List<Type> _pocoInterfaces;
     readonly Dictionary<Assembly, bool> _assemblies;
     readonly Dictionary<Type, RealObjectClassInfo?> _objectCollector;
     readonly Dictionary<Type, TypeAttributesCache?> _regularTypeCollector;
@@ -58,7 +59,7 @@ public partial class CKTypeCollector : IAutoServiceKindComputeFacade
 
         KindDetector = new CKTypeKindDetector();
         _memberInfoFactory = new ExtMemberInfoFactory();
-        _pocoBuilder = new PocoDirectoryBuilder( _memberInfoFactory, KindDetector );
+        _pocoInterfaces = new List<Type>();
         _alsoRegisteredTypes = new List<Type>();
         _alsoRegister = _alsoRegisteredTypes.Add;
         _names = names == null || !names.Any() ? new[] { String.Empty } : names.ToArray();
@@ -107,7 +108,7 @@ public partial class CKTypeCollector : IAutoServiceKindComputeFacade
             }
             else if( type.IsInterface )
             {
-                // The PocoBuilder doesn't handle Definers: we want the attributes on
+                // The PocoTypeSystemBuilder handles the Definers but we want the attributes on
                 // IPoco property to be handled.
                 // So me must test here to handle definers and have
                 // to get any IAutoImplementor...
@@ -121,7 +122,7 @@ public partial class CKTypeCollector : IAutoServiceKindComputeFacade
                 Throw.DebugAssert( "isPoco => type cache (even empty).", !isPoco || typeCache != null );
                 if( isPoco && !type.IsGenericTypeDefinition )
                 {
-                    _pocoBuilder.RegisterInterface( monitor, type, kind );
+                    _pocoInterfaces.Add( type );
                 }
             }
             else
@@ -263,30 +264,33 @@ public partial class CKTypeCollector : IAutoServiceKindComputeFacade
 
         using( monitor.OpenInfo( "Static Type analysis." ) )
         {
-            IPocoDirectory? pocoDirectory;
-            using( monitor.OpenInfo( "Creating Poco Types and PocoFactory." ) )
+            var pocoTypeSystemBuilder = new PocoTypeSystemBuilder( _memberInfoFactory );
+            using( monitor.OpenInfo( "Initializing Poco Type System builder." ) )
             {
-                pocoDirectory = _pocoBuilder.Build( _tempAssembly, monitor, _regularTypeCollector );
-                if( pocoDirectory != null )
+                bool success = pocoTypeSystemBuilder.Initialize( monitor, KindDetector, _pocoInterfaces );
+                _tempAssembly.Memory.Add( typeof( IPocoTypeSystemBuilder ), pocoTypeSystemBuilder );
+                Throw.DebugAssert( "The extension method GetPocoTypeSystemBuilder() provides it.", _tempAssembly.GetPocoTypeSystemBuilder() == pocoTypeSystemBuilder );
+                PocoStubs pocoStubs;
+                if( success )
                 {
-                    _tempAssembly.Memory.Add( typeof( IPocoDirectory ), pocoDirectory );
-                    RegisterClass( monitor, typeof( PocoDirectory ) );
-                    foreach( var c in pocoDirectory.Families ) RegisterClass( monitor, c.PocoFactoryClass );
+                    using( monitor.OpenInfo( "Creating Poco Types and PocoFactory stubs." ) )
+                    {
+                        // The IPocoFactory<T> are real objects: the factory stub classes are registered.
+                        pocoStubs = PocoStubEmitter.Emit( _tempAssembly, pocoTypeSystemBuilder );
+                        RegisterClass( monitor, typeof( PocoDirectory ) );
+                        foreach( var p in pocoTypeSystemBuilder.FindByType<IAbstractPocoType>( typeof( IPoco ) )!.NonNullable.PrimaryPocoTypes )
+                        {
+                            RegisterClass( monitor, pocoStubs.GetPocoFactoryClass( p ) );
+                        }
+                    }
                 }
                 else
                 {
-                    pocoDirectory = EmptyPocoDirectory.Default;
-                }
-            }
-            var pocoTypeSystemBuilder = new PocoTypeSystemBuilder( _memberInfoFactory, pocoDirectory );
-            using( monitor.OpenInfo( "Initializing Poco Type System builder." ) )
-            {
-                if( !pocoTypeSystemBuilder.Initialize( monitor ) )
-                {
+                    pocoStubs = new PocoStubs( pocoTypeSystemBuilder, new Dictionary<IPrimaryPocoType, (Type, Type)>() );
                     monitor.CloseGroup( "Failed" );
                 }
-                _tempAssembly.Memory.Add( typeof( IPocoTypeSystemBuilder ), pocoTypeSystemBuilder );
-                Throw.DebugAssert( "The extension method GetPocoTypeSystemBuilder() provides it.", _tempAssembly.GetPocoTypeSystemBuilder() == pocoTypeSystemBuilder );
+                _tempAssembly.Memory.Add( typeof( PocoStubs ), pocoStubs );
+                Throw.DebugAssert( "The extension method GetPocoStubs() provides it.", _tempAssembly.GetPocoStubs() == pocoStubs );
             }
             RealObjectCollectorResult realObjects;
             using( monitor.OpenInfo( "Real objects handling." ) )

@@ -45,7 +45,8 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
         _typeSystemBuilder = c.Assembly.GetPocoTypeSystemBuilder();
         Throw.DebugAssert( "The IPocoTypeSystem is also available at the GeneratedBinPath.", _typeSystemBuilder == c.CurrentRun.ServiceContainer.GetService( typeof( IPocoTypeSystemBuilder ) ) );
 
-        IPocoDirectory pocoDirectory = _typeSystemBuilder.PocoDirectory;
+        var pocoStubs = c.Assembly.GetPocoStubs();
+        var primaries = _typeSystemBuilder.FindByType<IAbstractPocoType>( typeof( IPoco ) )!.NonNullable.PrimaryPocoTypes;
         // Catches the current registration count.
         _lastRegistrationCount = _typeSystemBuilder.Count;
         monitor.Trace( $"PocoTypeSystem has initially {_lastRegistrationCount} registered types." );
@@ -63,8 +64,8 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
 
         scope.Append( "internal static PocoDirectory_CK Instance;" ).NewLine()
              // The _factories field 
-             .Append( "static readonly Dictionary<string,IPocoFactory> _factoriesN = new Dictionary<string,IPocoFactory>( " ).Append( pocoDirectory.NamedFamilies.Count ).Append( " );" ).NewLine()
-             .Append( "static readonly Dictionary<Type,IPocoFactory> _factoriesT = new Dictionary<Type,IPocoFactory>( " ).Append( pocoDirectory.AllInterfaces.Count ).Append( " );" ).NewLine()
+             .Append( "static readonly Dictionary<string,IPocoFactory> _factoriesN = new Dictionary<string,IPocoFactory>( " ).Append( primaries.Sum( p => p.ExternalName != null ? 1 + p.ExternalName.PreviousNames.Count : 0 ) ).Append( " );" ).NewLine()
+             .Append( "static readonly Dictionary<Type,IPocoFactory> _factoriesT = new Dictionary<Type,IPocoFactory>( " ).Append( primaries.Sum( p => 1 + p.SecondaryTypes.Count() ) ).Append( " );" ).NewLine()
              .CreatePart( out _finalTypeIndex )
              .Append( "public override IPocoFactory Find( string name ) => _factoriesN.GetValueOrDefault( name );" ).NewLine()
              .Append( "public override IPocoFactory Find( Type t ) => _factoriesT.GetValueOrDefault( t );" ).NewLine()
@@ -80,15 +81,19 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
         // If there is no families, then we'll generate nothing but we
         // wait for any other type registration in the builder in order to
         // lock it and publish the type system.
-        foreach( var family in pocoDirectory.Families )
+        foreach( var pocoType in primaries )
         {
+            // The IPoco interfaces of the family: the primary is the first one.
+            var interfaces = pocoType.SecondaryTypes.Select( s => s.Type ).Prepend( pocoType.Type ).ToArray();
+            var pocoClass = pocoStubs.GetPocoClass( pocoType );
+
             // PocoFactory class.
-            var tFB = c.Assembly.Code.Global.FindOrCreateAutoImplementedClass( monitor, family.PocoFactoryClass );
+            var tFB = c.Assembly.Code.Global.FindOrCreateAutoImplementedClass( monitor, pocoStubs.GetPocoFactoryClass( pocoType ) );
             tFB.Definition.Modifiers |= Modifiers.Sealed;
             string factoryClassName = tFB.Definition.Name.Name;
 
             // Poco class.
-            var tB = c.Assembly.Code.Global.FindOrCreateAutoImplementedClass( monitor, family.PocoClass );
+            var tB = c.Assembly.Code.Global.FindOrCreateAutoImplementedClass( monitor, pocoClass );
             tB.Definition.Modifiers |= Modifiers.Sealed;
 
             using var _ = tB.Region();
@@ -121,12 +126,9 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
             // We support the interfaces here: if other participants have already created this type, it is
             // up to us, here, to handle the "exact" type definition.
             tB.Definition.BaseTypes.Add( new ExtendedTypeName( "IPocoGeneratedClass" ) );
-            tB.Definition.BaseTypes.AddRange( family.Interfaces.Select( i => new ExtendedTypeName( i.PocoInterface.ToCSharpName() ) ) );
+            tB.Definition.BaseTypes.AddRange( interfaces.Select( i => new ExtendedTypeName( i.ToCSharpName() ) ) );
 
-            var pocoType = _typeSystemBuilder.FindByType<IPrimaryPocoType>( family.PrimaryInterface.PocoInterface );
-            Throw.DebugAssert( pocoType != null );
-
-            IFunctionScope ctorB = tB.CreateFunction( $"public {family.PocoClass.Name}()" );
+            IFunctionScope ctorB = tB.CreateFunction( $"public {pocoClass.Name}()" );
             ctorB.Append( pocoType.CSharpBodyConstructorSourceCode );
 
             foreach( var f in pocoType.Fields )
@@ -189,7 +191,7 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
                 }
                 // Finally, provide an explicit implementations of all the declared properties
                 // that are not satisfied by the final property type.
-                foreach( IExtPropertyInfo prop in family.PropertyList[f.Index].DeclaredProperties )
+                foreach( IExtPropertyInfo prop in f.DeclaredProperties )
                 {
                     if( prop.Type != f.Type.Type )
                     {
@@ -214,55 +216,56 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
 
             tFB.Append( "PocoDirectory IPocoFactory.PocoDirectory => PocoDirectory_CK.Instance;" ).NewLine();
 
-            tFB.Append( "public Type PocoClassType => typeof(" ).Append( family.PocoClass.Name ).Append( ");" )
+            tFB.Append( "public Type PocoClassType => typeof(" ).Append( pocoClass.Name ).Append( ");" )
                .NewLine();
 
-            tFB.Append( "public Type PrimaryInterface => " ).AppendTypeOf( family.PrimaryInterface.PocoInterface ).Append( ";" )
+            tFB.Append( "public Type PrimaryInterface => " ).AppendTypeOf( pocoType.Type ).Append( ";" )
                .NewLine();
 
-            tFB.Append( "public Type? ClosureInterface => " ).AppendTypeOf( family.ClosureInterface ).Append( ";" )
+            tFB.Append( "public Type? ClosureInterface => " ).AppendTypeOf( pocoType.ClosureInterface ).Append( ";" )
                .NewLine();
 
-            tFB.Append( "public bool IsClosedPoco => " ).Append( family.IsClosedPoco ).Append( ";" )
+            tFB.Append( "public bool IsClosedPoco => " ).Append( pocoType.IsClosedPoco ).Append( ";" )
                .NewLine();
 
-            tFB.Append( "public IPoco Create() => new " ).Append( family.PocoClass.Name ).Append( "();" )
+            tFB.Append( "public IPoco Create() => new " ).Append( pocoClass.Name ).Append( "();" )
                .NewLine();
 
             // InitFrom_CK is generated by the PocoCopyGenerator once the type system is locked.
             tFB.Append( "public IPoco CreateFrom( IPoco source )" )
                .OpenBlock()
                .Append( "Throw.CheckNotNullArgument( source );" ).NewLine()
-               .Append( "var p = new " ).Append( family.PocoClass.Name ).Append( "();" ).NewLine()
+               .Append( "var p = new " ).Append( pocoClass.Name ).Append( "();" ).NewLine()
                .Append( "p.InitFrom_CK( source );" ).NewLine()
                .Append( "return p;" )
                .CloseBlock();
 
-            tFB.Append( "public string Name => " ).AppendSourceString( family.Name ).Append( ";" )
+            tFB.Append( "public string Name => " ).AppendSourceString( pocoType.ExternalOrCSharpName ).Append( ";" )
                .NewLine();
 
-            tFB.Append( "public IReadOnlyList<string> PreviousNames => " ).AppendArray( family.ExternalName?.PreviousNames ?? Array.Empty<string>() ).Append( ";" )
+            tFB.Append( "public IReadOnlyList<string> PreviousNames => " ).AppendArray( pocoType.ExternalName?.PreviousNames ?? Array.Empty<string>() ).Append( ";" )
                .NewLine();
 
-            tFB.Append( "public IReadOnlyList<Type> Interfaces => " ).AppendArray( family.Interfaces.Select( i => i.PocoInterface ) ).Append( ";" )
+            tFB.Append( "public IReadOnlyList<Type> Interfaces => " ).AppendArray( interfaces ).Append( ";" )
                .NewLine();
 
             tFB.CreateFunction( "public " + factoryClassName + "()" )
                 .Append( "PocoDirectory_CK.Register( this );" ).NewLine()
                 .Append( tB.Name ).Append( "._factory = this;" );
 
-            foreach( var i in family.Interfaces )
+            foreach( var i in interfaces )
             {
-                tFB.Definition.BaseTypes.Add( new ExtendedTypeName( i.PocoFactoryInterface.ToCSharpName() ) );
-                tFB.AppendCSharpName( i.PocoInterface, true, true, true )
+                var factoryInterface = typeof( IPocoFactory<> ).MakeGenericType( i );
+                tFB.Definition.BaseTypes.Add( new ExtendedTypeName( factoryInterface.ToCSharpName() ) );
+                tFB.AppendCSharpName( i, true, true, true )
                    .Space()
-                   .AppendCSharpName( i.PocoFactoryInterface, true, true, true )
-                   .Append( ".Create() => new " ).AppendCSharpName( i.Family.PocoClass, true, true, true ).Append( "();" )
+                   .AppendCSharpName( factoryInterface, true, true, true )
+                   .Append( ".Create() => new " ).AppendCSharpName( pocoClass, true, true, true ).Append( "();" )
                    .NewLine();
-                tFB.AppendCSharpName( i.PocoInterface, true, true, true )
+                tFB.AppendCSharpName( i, true, true, true )
                    .Space()
-                   .AppendCSharpName( i.PocoFactoryInterface, true, true, true )
-                   .Append( ".CreateFrom( IPoco source ) => (" ).AppendCSharpName( i.Family.PocoClass, true, true, true ).Append( ")CreateFrom( source );" )
+                   .AppendCSharpName( factoryInterface, true, true, true )
+                   .Append( ".CreateFrom( IPoco source ) => (" ).AppendCSharpName( pocoClass, true, true, true ).Append( ")CreateFrom( source );" )
                    .NewLine();
             }
         }
@@ -299,12 +302,11 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
 
     static void GeneratePocoList( INamespaceScope ns, IPocoListOrHashSetRequiredSupport list )
     {
-        Throw.DebugAssert( "Because generated type is not nested.", list.ItemType.ImplTypeName == list.ItemType.FamilyInfo.PocoClass.FullName );
         var pocoClassName = list.ItemType.ImplTypeName;
         Throw.DebugAssert( pocoClassName != null );
         var t = ns.CreateType( $"sealed class {list.TypeName} : List<{pocoClassName}>" );
         t.Append( "public bool IsReadOnly => false;" ).NewLine();
-        foreach( var tI in list.ItemType.FamilyInfo.Interfaces )
+        foreach( var tI in GetFamilyInterfaces( list.ItemType ) )
         {
             t.Definition.BaseTypes.Add( new ExtendedTypeName( $"IList<{tI.CSharpName}>" ) );
 
@@ -320,6 +322,13 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
 
     }
 
+    // The non nullable primary and secondary types of a family: their CSharpName is the C# name of the interface.
+    static IEnumerable<IPocoType> GetFamilyInterfaces( IPrimaryPocoType p )
+    {
+        p = p.NonNullable;
+        return p.SecondaryTypes.Prepend<IPocoType>( p );
+    }
+
     static void GeneratePocoHashSet( INamespaceScope ns, IPocoListOrHashSetRequiredSupport set )
     {
         var actualTypeName = set.ItemType.ImplTypeName;
@@ -329,7 +338,7 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
                                                   ref actualTypeName,
                                                   out var nonNullableActualTypeNameIfNullable );
         // Implements the family: ISet<> support for all of them.
-        foreach( var tI in set.ItemType.FamilyInfo.Interfaces )
+        foreach( var tI in GetFamilyInterfaces( set.ItemType ) )
         {
             AppendICollectionImpl( typeScope, tI.CSharpName, actualTypeName );
             // IReadOnlySet<T> is implemented by the public methods of ISet<T> except the IReadOnlySet<T>.Contains( T item ).
@@ -502,7 +511,7 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
         var actualTypeName = dic.ValueType.ImplTypeName;
         ITypeScope typeScope = CreateDictionaryType( ns, dic, k, actualTypeName );
 
-        foreach( var tI in dic.ValueType.FamilyInfo.Interfaces )
+        foreach( var tI in GetFamilyInterfaces( dic.ValueType ) )
         {
             AppendIReadOnlyDictionary( typeScope, k, tI.CSharpName, actualTypeName );
 

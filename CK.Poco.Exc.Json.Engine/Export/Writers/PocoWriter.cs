@@ -28,7 +28,7 @@ sealed class PocoWriter : JsonCodeWriter
                                                  ITypeScope pocoDirectoryType )
     {
         // Each Poco class is a PocoJsonExportSupport.IWriter.
-        var pocoClass = generationContext.GeneratedCode.FindOrCreateAutoImplementedClass( monitor, _type.FamilyInfo.PocoClass );
+        var pocoClass = generationContext.GeneratedCode.FindOrCreateAutoImplementedClass( monitor, generationContext.Assembly.GetPocoStubs().GetPocoClass( _type ) );
         pocoClass.Definition.BaseTypes.Add( new ExtendedTypeName( "PocoJsonExportSupport.IWriter" ) );
 
         using( pocoClass.Region() )

@@ -23,7 +23,7 @@ sealed partial class EngineRunContext
             Memory = new Dictionary<object, object?>();
             ServiceContainer = new SimpleServiceContainer( _global.ServiceContainer );
             var pocoTypeSystemBuilder = result.DynamicAssembly.GetPocoTypeSystemBuilder();
-            ServiceContainer.Add( pocoTypeSystemBuilder.PocoDirectory );
+            ServiceContainer.Add( result.DynamicAssembly.GetPocoStubs() );
             ServiceContainer.Add( pocoTypeSystemBuilder );
         }
 

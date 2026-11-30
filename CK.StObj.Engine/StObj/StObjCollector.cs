@@ -299,8 +299,8 @@ public partial class StObjCollector
                 }
                 if( !error && !typeResult.HasFatalError )
                 {
-                    Throw.DebugAssert( "PocoSupportResult has been successfully computed since CKTypeCollector.GetResult() succeeded.",
-                                       _tempAssembly.GetPocoDirectory() != null );
+                    Throw.DebugAssert( "The Poco stubs have been successfully computed since CKTypeCollector.GetResult() succeeded.",
+                                       _tempAssembly.GetPocoStubs() != null );
                     using( monitor.OpenInfo( "Creating final objects and configuring items." ) )
                     {
                         int nbItems = ConfigureMutableItems( monitor, typeResult.RealObjects );

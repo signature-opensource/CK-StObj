@@ -6,7 +6,8 @@ using System.Diagnostics.CodeAnalysis;
 namespace CK.Setup;
 
 /// <summary>
-/// An abstract <see cref="IPoco"/>. See <see cref="IPocoDirectory.OtherInterfaces"/>.
+/// An abstract <see cref="IPoco"/>: an interface marked with a <see cref="CKTypeDefinerAttribute"/> or a <see cref="CKTypeSuperDefinerAttribute"/>
+/// (or that specializes a super definer) that can be supported by multiple Poco families (see <see cref="PrimaryPocoTypes"/>).
 /// </summary>
 public interface IAbstractPocoType : IOneOfPocoType, IBaseCompositeType
 {

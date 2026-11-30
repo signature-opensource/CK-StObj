@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace CK.Setup;
 
 /// <summary>
@@ -14,9 +16,13 @@ public interface IPrimaryPocoField : IPocoField
     new IPrimaryPocoType Owner { get; }
 
     /// <summary>
-    /// Gets the property info (with all its <see cref="IPocoPropertyInfo.DeclaredProperties"/>).
+    /// Gets the properties that define this field across the interfaces of the Poco family
+    /// (there is at least one). They are all compatible with the field's type.
+    /// <para>
+    /// This is also the <see cref="IPocoField.Originator"/> of this field.
+    /// </para>
     /// </summary>
-    IPocoPropertyInfo Property { get; }
+    IReadOnlyList<IExtPropertyInfo> DeclaredProperties { get; }
 
     /// <summary>
     /// Gets the <see cref="PocoFieldAccessKind"/> for this field.

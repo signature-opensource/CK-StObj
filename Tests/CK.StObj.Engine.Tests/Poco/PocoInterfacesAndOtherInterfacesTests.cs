@@ -1,9 +1,9 @@
 using CK.Core;
+using CK.Setup;
 using CK.Testing;
 using NUnit.Framework;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using static CK.Testing.MonitorTestHelper;
 
@@ -54,14 +54,26 @@ public class PocoInterfacesAndOtherInterfacesTests
 
     public static readonly IEnumerable<Type> TheseValidNestedTypes = typeof( PocoInterfacesAndOtherInterfacesTests ).GetNestedTypes();
 
+    // The primary and secondary IPoco interfaces.
+    static IEnumerable<Type> GetConcreteInterfaces( IPocoTypeSystemBuilder typeSystem )
+    {
+        return typeSystem.FindByType<IAbstractPocoType>( typeof( IPoco ) )!.NonNullable.PrimaryPocoTypes
+                         .SelectMany( p => p.SecondaryTypes.Select( s => s.Type ).Prepend( p.Type ) );
+    }
+
+    // The abstract IPoco interfaces (except the IPoco itself).
+    static IEnumerable<Type> GetAbstractInterfaces( IPocoTypeSystemBuilder typeSystem )
+    {
+        return typeSystem.FindByType<IAbstractPocoType>( typeof( IPoco ) )!.NonNullable.AllSpecializations.Select( a => a.Type );
+    }
+
     [Test]
     public void Poco_OtherInterfaces_contains_the_definers_that_are_used()
     {
-        var poco = TestHelper.GetSuccessfulCollectorResult( TheseValidNestedTypes ).PocoTypeSystemBuilder.PocoDirectory;
-        Debug.Assert( poco != null );
+        var poco = TestHelper.GetSuccessfulCollectorResult( TheseValidNestedTypes ).PocoTypeSystemBuilder;
 
-        poco.AllInterfaces.Keys.ShouldBe( [typeof( IFinal1 ), typeof( IFinal2 ), typeof( IIndependent )], ignoreOrder: true );
-        poco.OtherInterfaces.Keys.ShouldBe( [ typeof( ICommand ),
+        GetConcreteInterfaces( poco ).ShouldBe( [typeof( IFinal1 ), typeof( IFinal2 ), typeof( IIndependent )], ignoreOrder: true );
+        GetAbstractInterfaces( poco ).ShouldBe( [ typeof( ICommand ),
                                               typeof( ICommandPart ),
                                               typeof( ICommandAuthUnsafe ),
                                               typeof( ICommandAuthNormal ),
@@ -75,11 +87,10 @@ public class PocoInterfacesAndOtherInterfacesTests
         // With IFinal1 only: ICommandAuthDeviceId is not here.
         {
             var types = TheseValidNestedTypes.Where( t => t != typeof( IFinal2 ) );
-            var poco = TestHelper.GetSuccessfulCollectorResult( types ).PocoTypeSystemBuilder.PocoDirectory;
-            Debug.Assert( poco != null );
+            var poco = TestHelper.GetSuccessfulCollectorResult( types ).PocoTypeSystemBuilder;
 
-            poco.AllInterfaces.Keys.ShouldBe( [typeof( IFinal1 ), typeof( IIndependent )], ignoreOrder: true );
-            poco.OtherInterfaces.Keys.ShouldBe( [ typeof( ICommand ),
+            GetConcreteInterfaces( poco ).ShouldBe( [typeof( IFinal1 ), typeof( IIndependent )], ignoreOrder: true );
+            GetAbstractInterfaces( poco ).ShouldBe( [ typeof( ICommand ),
                                                   typeof( ICommandPart ),
                                                   typeof( ICommandAuthUnsafe ),
                                                   typeof( ICommandAuthNormal ),
@@ -89,11 +100,10 @@ public class PocoInterfacesAndOtherInterfacesTests
         // Without IPoco at all: no definers are referenced.
         {
             var types = TheseValidNestedTypes.Where( t => !t.Name.StartsWith( "IFinal", StringComparison.Ordinal ) );
-            var poco = TestHelper.GetSuccessfulCollectorResult( types ).PocoTypeSystemBuilder.PocoDirectory;
-            Debug.Assert( poco != null );
+            var poco = TestHelper.GetSuccessfulCollectorResult( types ).PocoTypeSystemBuilder;
 
-            poco.AllInterfaces.Keys.ShouldBe( [typeof( IIndependent )] );
-            poco.OtherInterfaces.Keys.ShouldBe( [ typeof( ICommand ),
+            GetConcreteInterfaces( poco ).ShouldBe( [typeof( IIndependent )] );
+            GetAbstractInterfaces( poco ).ShouldBe( [ typeof( ICommand ),
                                                   typeof( ICommandPart ),
                                                   typeof( ICommandAuthUnsafe ),
                                                   typeof( ICommandAuthNormal ),

@@ -30,8 +30,6 @@ public sealed partial class PocoTypeSystemBuilder : IPocoTypeSystemBuilder
     readonly WithNullTypeList _allTypes;
     readonly Stack<StringBuilder> _stringBuilderPool;
     readonly Dictionary<string, PocoRequiredSupportType> _requiredSupportTypes;
-    // The Poco directory can be EmptyPocoDirectory.Default for testing only 
-    readonly IPocoDirectory _pocoDirectory;
     // Types marked with [NotSerializable] or flagged by SetNotSerializable if any.
     HashSet<IPocoType>? _notSerializable;
     // Types marked with [NonExchangeable] or flagged by SetExchangeable if any.
@@ -41,19 +39,21 @@ public sealed partial class PocoTypeSystemBuilder : IPocoTypeSystemBuilder
     IPocoTypeSystem? _result;
 
     /// <summary>
-    /// Initializes a new type system with only the basic types registered.
+    /// Initializes a new empty type system.
+    /// <para>
+    /// The IPoco are registered by <see cref="Initialize(IActivityMonitor, CKTypeKindDetector, IEnumerable{Type})"/>
+    /// (a type system without IPoco can be used without calling it: this is for tests only).
+    /// </para>
     /// <para>
     /// Optional automatic registration of <see cref="List{T}"/> is done when <see cref="Lock(IActivityMonitor)"/> is called.
     /// </para>
     /// </summary>
     /// <param name="memberInfoFactory">Required factory that cached nullable reference type information.</param>
-    /// <param name="pocoDirectory">Optional Poco directory (null for test only: <see cref="EmptyPocoDirectory.Default"/> is used).</param>
-    public PocoTypeSystemBuilder( IExtMemberInfoFactory memberInfoFactory,
-                                  IPocoDirectory? pocoDirectory = null )
+    public PocoTypeSystemBuilder( IExtMemberInfoFactory memberInfoFactory )
     {
+        Throw.CheckNotNullArgument( memberInfoFactory );
         _stringBuilderPool = new Stack<StringBuilder>();
         _memberInfoFactory = memberInfoFactory;
-        _pocoDirectory = pocoDirectory ?? EmptyPocoDirectory.Default;
         _nonNullableTypes = new List<PocoType>( 4096 );
         _allTypes = new WithNullTypeList( _nonNullableTypes );
         _requiredSupportTypes = new Dictionary<string, PocoRequiredSupportType>();
@@ -106,8 +106,7 @@ public sealed partial class PocoTypeSystemBuilder : IPocoTypeSystemBuilder
                 // An oblivious type can be a final type.
                 if( tO.IsFinalType ) finalTypeBuilder.Add( tO );
             }
-            _result = new PocoTypeSystem( _pocoDirectory,
-                                          _allTypes,
+            _result = new PocoTypeSystem( _allTypes,
                                           _nonNullableTypes,
                                           finalTypeBuilder.ToImmutableArray(),
                                           _typeCache,
@@ -118,8 +117,17 @@ public sealed partial class PocoTypeSystemBuilder : IPocoTypeSystemBuilder
         return _result;
     }
 
-    /// <inheritdoc/>
-    public IPocoDirectory PocoDirectory => _pocoDirectory;
+    /// <summary>
+    /// Registers the Reflection.Emit Poco class stub type of a primary Poco type: <see cref="FindByType(Type)"/>
+    /// finds the primary Poco type from its Poco class.
+    /// </summary>
+    /// <param name="primary">The primary Poco type.</param>
+    /// <param name="pocoClass">The Poco class stub type.</param>
+    internal void RegisterPocoClass( IPrimaryPocoType primary, Type pocoClass )
+    {
+        Throw.DebugAssert( !IsLocked && pocoClass.FullName == primary.ImplTypeName );
+        _typeCache.Add( pocoClass, primary.ObliviousType );
+    }
 
     /// <inheritdoc/>
     public int Count => _nonNullableTypes.Count << 1;

@@ -10,11 +10,6 @@ namespace CK.Setup;
 public interface IPocoTypeSystem
 {
     /// <summary>
-    /// Gets the low level Poco directory on which this Type System is built.
-    /// </summary>
-    IPocoDirectory PocoDirectory { get; }
-
-    /// <summary>
     /// Gets all the registered types by their <see cref="IPocoType.Index"/>.
     /// This contains both nullable and non nullable types.
     /// </summary>

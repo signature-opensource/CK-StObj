@@ -9,17 +9,56 @@ namespace CK.Setup;
 public sealed partial class PocoTypeSystemBuilder
 {
     /// <summary>
-    /// Initializes this type system with the IPoco discovery result.
-    /// All discovered IPoco interfaces are registered.
+    /// Initializes this type system: discovers the Poco families from the IPoco interfaces and
+    /// registers all of them (the primary, secondary and abstract IPoco).
+    /// <para>
+    /// This must be called once, before any other registration.
+    /// </para>
     /// </summary>
     /// <param name="monitor">Required monitor.</param>
+    /// <param name="kindDetector">
+    /// The kind detector that classifies the IPoco interfaces and their base interfaces
+    /// (definers and excluded types).
+    /// </param>
+    /// <param name="pocoInterfaces">
+    /// The IPoco interfaces of the application: they must be non excluded (see <see cref="CKTypeKind.IsExcludedType"/>),
+    /// <see cref="CKTypeKind.IsPoco"/> and not generic type definitions. Definers (abstract IPoco) are
+    /// registered even if no Poco family implements them.
+    /// </param>
     /// <returns>True on success, false otherwise.</returns>
-    public bool Initialize( IActivityMonitor monitor )
+    public bool Initialize( IActivityMonitor monitor, CKTypeKindDetector kindDetector, IEnumerable<Type> pocoInterfaces )
     {
-        var allPrimaries = new PocoType.PrimaryPocoType[_pocoDirectory.Families.Count];
+        Throw.CheckNotNullArgument( monitor );
+        Throw.CheckNotNullArgument( kindDetector );
+        Throw.CheckNotNullArgument( pocoInterfaces );
+        Throw.CheckState( "Initialize must be called once.", !_typeCache.ContainsKey( typeof( IPoco ) ) );
+        bool success = true;
+        List<PocoFamily> families;
+        Dictionary<Type, List<PocoFamily>> abstractInterfaces;
+        using( monitor.OpenInfo( "Discovering the Poco families." ) )
+        {
+            var discovery = new FamilyDiscovery( _memberInfoFactory, kindDetector );
+            foreach( var t in pocoInterfaces )
+            {
+                discovery.RegisterInterface( monitor, t );
+            }
+            if( !discovery.Build( monitor, out families, out abstractInterfaces ) )
+            {
+                // On error, the type system is initialized without any IPoco.
+                families.Clear();
+                abstractInterfaces.Clear();
+                success = false;
+                monitor.CloseGroup( "Failed" );
+            }
+            else
+            {
+                monitor.CloseGroup( $"{families.Count} families." );
+            }
+        }
+        var allPrimaries = new PocoType.PrimaryPocoType[families.Count];
         // First, registers the primary and all concrete interfaces for a family.
         int iPrimary = 0;
-        foreach( var family in _pocoDirectory.Families )
+        foreach( var family in families )
         {
             // PrimaryPoco hold the fields and are the only registered type
             // for a Poco family.
@@ -46,11 +85,14 @@ public sealed partial class PocoTypeSystemBuilder
             //       collection of ISecondaryPocoType to also exist as oblivious dictionaries.
             //       The ISecondaryPocoType was erased and is now a first class citizen... 
             // 
-            // We also index the primary by its generated PocoClass type.
-            //
-            var primary = PocoType.CreatePrimaryPoco( this, family );
+            var primary = PocoType.CreatePrimaryPoco( this,
+                                                      family.Interfaces[0],
+                                                      family.ExternalName,
+                                                      family.ClosureInterface,
+                                                      family.IsClosedPoco,
+                                                      family.ExternallyImplementedProperties );
             HandleNotSerializableAndNotExchangeableAttributes( monitor, primary );
-            Throw.DebugAssert( family.Interfaces[0].PocoInterface == primary.Type );
+            Throw.DebugAssert( family.Interfaces[0] == primary.Type );
             _typeCache.Add( primary.Type, primary.ObliviousType );
             _typeCache.Add( primary.CSharpName, primary );
             if( family.Interfaces.Count > 1 )
@@ -59,17 +101,14 @@ public sealed partial class PocoTypeSystemBuilder
                 int iSecondary = 0;
                 foreach( var i in family.Interfaces.Skip( 1 ) )
                 {
-                    var sec = PocoType.CreateSecondaryPocoType( this, i.PocoInterface, primary );
+                    var sec = PocoType.CreateSecondaryPocoType( this, i, primary );
                     HandleNotSerializableAndNotExchangeableAttributes( monitor, sec );
-                    _typeCache.Add( i.PocoInterface, sec.ObliviousType );
+                    _typeCache.Add( i, sec.ObliviousType );
                     _typeCache.Add( sec.CSharpName, sec );
                     secondaries[iSecondary++] = sec;
                 }
                 primary.SetSecondaryTypes( secondaries );
             }
-            // Extra registration for the implementation class type.
-            _typeCache.Add( family.PocoClass, primary.ObliviousType );
-
             allPrimaries[iPrimary++] = primary;
         }
         // Second, registers the "abstract" interfaces.
@@ -77,11 +116,10 @@ public sealed partial class PocoTypeSystemBuilder
         // must track this.
         // This is a DAG, we don't need a 2 step process and can use directly
         // the cache a simple recusive EnsureAbstract does the job.
-        var abstractTypes = _pocoDirectory.OtherInterfaces.Keys;
         var allAbstracts = new List<IAbstractPocoType>();
-        foreach( var tInterface in abstractTypes )
+        foreach( var tInterface in abstractInterfaces.Keys )
         {
-            EnsureAbstract( monitor, abstractTypes, tInterface, allAbstracts );
+            EnsureAbstract( monitor, abstractInterfaces, tInterface, allAbstracts );
         }
         Throw.DebugAssert( allAbstracts.All( a => !a.IsNullable ) );
         Throw.DebugAssert( allPrimaries.All( p => !p.IsNullable ) );
@@ -90,14 +128,14 @@ public sealed partial class PocoTypeSystemBuilder
         var all = PocoType.CreateAbstractPocoBase( monitor, this, allAbstracts, allPrimaries );
         _typeCache.Add( typeof( IPoco ), all.ObliviousType );
         // Fourth, initializes the PrimaryPocoType.AbstractTypes.
-        foreach( var p in allPrimaries )
+        for( int i = 0; i < allPrimaries.Length; ++i )
         {
-            int nbAbstracts = p.FamilyInfo.OtherInterfaces.Count;
+            var p = allPrimaries[i];
+            var otherInterfaces = families[i].OtherInterfaces;
+            int nbAbstracts = otherInterfaces.Count;
             if( nbAbstracts > 0 )
             {
-                Throw.DebugAssert( p.FamilyInfo.OtherInterfaces.Distinct().Count() == p.FamilyInfo.OtherInterfaces.Count );
                 var abstracts = new IAbstractPocoType[nbAbstracts];
-                IEnumerable<Type> otherInterfaces = p.FamilyInfo.OtherInterfaces;
                 int idx = 0;
                 foreach( var a in otherInterfaces )
                 {
@@ -113,19 +151,20 @@ public sealed partial class PocoTypeSystemBuilder
         // Now that all IPoco are known, we can resolve the generic type definition parameters:
         // these parameters are used for covariance detection, they must be resolved
         // before analyzing fields.
-        bool success = true;
         foreach( var (t, d) in _typeDefinitions )
         {
             success &= d.InitializeGenericInstanceArguments( this, monitor );
         }
         // Now that all IPoco are known, we can initialize the Primary Poco fields.
         var builder = new PocoPropertyBuilder( this );
-        foreach( var p in allPrimaries )
+        for( int i = 0; i < allPrimaries.Length; ++i )
         {
-            Throw.DebugAssert( p.FamilyInfo != null );
-            PrimaryPocoField[] fields = new PrimaryPocoField[p.FamilyInfo.Properties.Count];
-            foreach( var prop in p.FamilyInfo.Properties.Values )
+            var p = allPrimaries[i];
+            var propertyList = families[i].PropertyList;
+            PrimaryPocoField[] fields = new PrimaryPocoField[propertyList.Count];
+            foreach( var prop in propertyList )
             {
+                Throw.DebugAssert( "Indexes are compact.", propertyList[prop.Index] == prop );
                 var f = builder.Build( monitor, p, prop );
                 // Continue to analyze the fields.
                 success &= f != null;
@@ -202,23 +241,23 @@ public sealed partial class PocoTypeSystemBuilder
     }
 
     IPocoType EnsureAbstract( IActivityMonitor monitor,
-                              IEnumerable<Type> abstractTypes,
+                              Dictionary<Type, List<PocoFamily>> abstractInterfaces,
                               Type tAbstract,
                               List<IAbstractPocoType> allAbstracts )
     {
         if( !_typeCache.TryGetValue( tAbstract, out var result ) )
         {
-            var families = _pocoDirectory.OtherInterfaces[tAbstract];
-            var abstractSubTypes = abstractTypes.Where( a => a != tAbstract && tAbstract.IsAssignableFrom( a ) ).ToList();
+            var families = abstractInterfaces[tAbstract];
+            var abstractSubTypes = abstractInterfaces.Keys.Where( a => a != tAbstract && tAbstract.IsAssignableFrom( a ) ).ToList();
             var subTypes = new IPocoType[abstractSubTypes.Count + families.Count];
             int i = 0;
             foreach( var other in abstractSubTypes )
             {
-                subTypes[i++] = EnsureAbstract( monitor, abstractTypes, other, allAbstracts ).NonNullable;
+                subTypes[i++] = EnsureAbstract( monitor, abstractInterfaces, other, allAbstracts ).NonNullable;
             }
             foreach( var f in families )
             {
-                subTypes[i++] = _typeCache[f.PrimaryInterface.PocoInterface].NonNullable;
+                subTypes[i++] = _typeCache[f.Interfaces[0]].NonNullable;
             }
             PocoType.PocoGenericTypeDefinition? typeDefinition = tAbstract.IsGenericType
                                                                     ? EnsureTypeDefinition( tAbstract.GetGenericTypeDefinition() )

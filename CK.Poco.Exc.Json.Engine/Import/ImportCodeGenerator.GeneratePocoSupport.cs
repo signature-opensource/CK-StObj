@@ -1,5 +1,6 @@
 using CK.CodeGen;
 using CK.Core;
+using System.Linq;
 using System.Text.Json;
 
 namespace CK.Setup.PocoJson;
@@ -12,8 +13,9 @@ sealed partial class ImportCodeGenerator
                               IPrimaryPocoType type,
                               ReaderMap readerMap )
     {
-        var pocoClass = ctx.Assembly.Code.Global.FindOrCreateAutoImplementedClass( monitor, type.FamilyInfo.PocoClass );
-        Throw.DebugAssert( type.FamilyInfo.PocoClass.Name == pocoClass.Name );
+        var stubs = ctx.Assembly.GetPocoStubs();
+        var pocoClass = ctx.Assembly.Code.Global.FindOrCreateAutoImplementedClass( monitor, stubs.GetPocoClass( type ) );
+        Throw.DebugAssert( stubs.GetPocoClass( type ).Name == pocoClass.Name );
         ImplementFactorySupport( monitor, ctx, type, pocoClass.Name );
 
         using var region = pocoClass.Region();
@@ -99,8 +101,9 @@ if( isDef )
 
         static void ImplementFactorySupport( IActivityMonitor monitor, ICSCodeGenerationContext ctx, IPrimaryPocoType type, string pocoTypeName )
         {
-            var factory = ctx.Assembly.Code.Global.FindOrCreateAutoImplementedClass( monitor, type.FamilyInfo.PocoFactoryClass );
-            foreach( var i in type.FamilyInfo.Interfaces )
+            var factory = ctx.Assembly.Code.Global.FindOrCreateAutoImplementedClass( monitor, ctx.Assembly.GetPocoStubs().GetPocoFactoryClass( type ) );
+            // The primary and secondary types of the family (non nullable: their CSharpName is the C# name of the interface).
+            foreach( var i in type.NonNullable.SecondaryTypes.Prepend<IPocoType>( type.NonNullable ) )
             {
                 var readerName = $"PocoJsonImportSupport.IFactoryReader<{i.CSharpName}>";
 

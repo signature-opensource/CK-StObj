@@ -5,6 +5,7 @@ using Shouldly;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using static CK.Testing.MonitorTestHelper;
@@ -74,8 +75,10 @@ public class ClosedPocoTests
         }
         var engineResult = await configuration.RunAsync();
 
-        var pocoDirectory = engineResult.FirstBinPath.PocoTypeSystemBuilder.PocoDirectory;
-        Throw.DebugAssert( pocoDirectory != null );
+        var typeSystem = engineResult.FirstBinPath.PocoTypeSystemBuilder;
+        Throw.DebugAssert( typeSystem != null );
+        var iPoco = typeSystem.FindByType<IAbstractPocoType>( typeof( IPoco ) );
+        Throw.DebugAssert( iPoco != null );
 
         await using var auto = engineResult.CreateAutomaticServices();
         var services = auto.Services;
@@ -90,25 +93,26 @@ public class ClosedPocoTests
         services.GetService<IPocoFactory<ICloPocPart>>().ShouldBeNull( "ICloPocPart is a CKTypeSuperDefiner." );
         services.GetService<IPocoFactory<IAuthenticatedCloPocPart>>().ShouldBeNull( "Since ICloPocPart is a CKTypeSuperDefiner, a command part is NOT Poco." );
 
-        pocoDirectory.AllInterfaces.Count.ShouldBe( 3 );
-        pocoDirectory.AllInterfaces.Values.Select( info => info.PocoInterface ).ShouldBe(
-            [typeof( IDocumentCloPoc ), typeof( ICultureUserCloPoc ), typeof( IUserCloPoc )],
-            ignoreOrder: true );
+        var concreteInterfaces = iPoco.NonNullable.PrimaryPocoTypes.SelectMany( p => p.SecondaryTypes.Select( s => s.Type ).Prepend( p.Type ) );
+        concreteInterfaces.Count().ShouldBe( 3 );
+        concreteInterfaces.ShouldBe( [typeof( IDocumentCloPoc ), typeof( ICultureUserCloPoc ), typeof( IUserCloPoc )], ignoreOrder: true );
 
-        pocoDirectory.OtherInterfaces.Keys.ShouldBe(
+        iPoco.NonNullable.AllSpecializations.Select( a => a.Type ).ShouldBe(
             [typeof( IClosedPoco ), typeof( ICloPoc ), typeof( ICloPocPart ), typeof( IAuthenticatedCloPocPart ), typeof( ICultureDependentCloPocPart )],
             ignoreOrder: true);
 
-        pocoDirectory.OtherInterfaces[typeof( ICloPoc )].Select( info => info.ClosureInterface )
+        IReadOnlyList<IPrimaryPocoType> GetPrimaries( Type abstractType ) => typeSystem.FindByType<IAbstractPocoType>( abstractType )!.NonNullable.PrimaryPocoTypes;
+
+        GetPrimaries( typeof( ICloPoc ) ).Select( p => p.ClosureInterface )
             .ShouldBe( [typeof( IDocumentCloPoc ), typeof( ICultureUserCloPoc )], ignoreOrder: true );
-        pocoDirectory.OtherInterfaces[typeof( ICloPoc )].Select( info => info.PrimaryInterface.PocoInterface )
+        GetPrimaries( typeof( ICloPoc ) ).Select( p => p.Type )
             .ShouldBe( [typeof( IDocumentCloPoc ), typeof( IUserCloPoc )], ignoreOrder: true );
 
-        pocoDirectory.OtherInterfaces[typeof( ICloPocPart )].ShouldBe(
-            pocoDirectory.OtherInterfaces[typeof( ICloPoc )], "Our 2 commands have parts." );
-        pocoDirectory.OtherInterfaces[typeof( IAuthenticatedCloPocPart )].ShouldBe(
-            pocoDirectory.OtherInterfaces[typeof( ICloPoc )], "Our 2 commands have IAuthenticatedCloPocPart part." );
-        pocoDirectory.OtherInterfaces[typeof( ICultureDependentCloPocPart )].Select( info => info.ClosureInterface ).ShouldBe(
+        GetPrimaries( typeof( ICloPocPart ) ).ShouldBe(
+            GetPrimaries( typeof( ICloPoc ) ), "Our 2 commands have parts." );
+        GetPrimaries( typeof( IAuthenticatedCloPocPart ) ).ShouldBe(
+            GetPrimaries( typeof( ICloPoc ) ), "Our 2 commands have IAuthenticatedCloPocPart part." );
+        GetPrimaries( typeof( ICultureDependentCloPocPart ) ).Select( p => p.ClosureInterface ).ShouldBe(
             [typeof( ICultureUserCloPoc )] );
 
         var factoryCultCloPoc = services.GetService<IPocoFactory<ICultureUserCloPoc>>();

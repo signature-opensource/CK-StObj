@@ -20,8 +20,9 @@ public interface IPocoField : IBasePocoField, IPocoType.ITypeRef
     new IPocoType Type { get; }
 
     /// <summary>
-    /// Gets the reflection object that defines this field. It can be a <see cref="PropertyInfo"/>, a <see cref="FieldInfo"/>
-    /// a <see cref="IPocoPropertyInfo"/> or a <see cref="ParameterInfo"/> for record struct with constructor parameters.
+    /// Gets the reflection object that defines this field. It can be a <see cref="PropertyInfo"/>, a <see cref="FieldInfo"/>,
+    /// the <see cref="IPrimaryPocoField.DeclaredProperties"/> (a <c>IReadOnlyList&lt;IExtPropertyInfo&gt;</c>) of a <see cref="IPrimaryPocoField"/>
+    /// or a <see cref="ParameterInfo"/> for record struct with constructor parameters.
     /// <para>
     /// It is null for value tuple fields (anonymous records).
     /// </para>

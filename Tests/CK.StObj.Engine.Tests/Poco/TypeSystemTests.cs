@@ -161,7 +161,7 @@ public class TypeSystemTests
 
         ((IAbstractPocoType)a).AllowedTypes.ShouldContain( p );
 
-        var impl = ts.FindByType( p.FamilyInfo.PocoClass );
+        var impl = ts.FindByType( r.DynamicAssembly.GetPocoStubs().GetPocoClass( p ) );
         impl.ShouldBeSameAs( p );
     }
 
