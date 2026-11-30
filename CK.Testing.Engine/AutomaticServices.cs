@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 namespace CK.Testing;
 
 /// <summary>
-/// Captures the result of <see cref="EngineTestHelperExtensions.CreateAutomaticServices(Setup.EngineResult, Action{Setup.IPocoTypeSystemBuilder}?, Action{IServiceCollection}?, string)"/>.
+/// Captures the result of <see cref="EngineTestHelperExtensions.CreateAutomaticServices(Setup.EngineResult, Action{IServiceCollection}?, string)"/>.
 /// </summary>
 public readonly struct AutomaticServices : IAsyncDisposable
 {

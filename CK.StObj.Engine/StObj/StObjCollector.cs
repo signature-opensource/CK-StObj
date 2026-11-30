@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CK.CodeGen;
 using CK.Core;
+using CK.TypeCache;
 
 namespace CK.Setup;
 
@@ -44,17 +45,21 @@ public partial class StObjCollector
     /// </param>
     /// <param name="names">Optional list of names for the final StObjMap. When null or empty, a single empty string is the default name.</param>
     /// <param name="code">Optional code workspace in which the source code is generated (a new one by default).</param>
+    /// <param name="typeCache">
+    /// Optional type cache of the run: the Poco type system discovers the Poco families from it (a new one by default).
+    /// </param>
     public StObjCollector( IServiceProvider serviceProvider,
                            bool traceDependencySorterInput = false,
                            bool traceDependencySorterOutput = false,
                            IStObjStructuralConfigurator? configurator = null,
                            IStObjValueResolver? valueResolver = null,
                            IEnumerable<string>? names = null,
-                           ICodeWorkspace? code = null )
+                           ICodeWorkspace? code = null,
+                           GlobalTypeCache? typeCache = null )
     {
         _errorEntries = new List<string>();
         _tempAssembly = new DynamicAssembly( code );
-        _cc = new CKTypeCollector( serviceProvider, _tempAssembly, names );
+        _cc = new CKTypeCollector( serviceProvider, _tempAssembly, names, typeCache );
         _configurator = configurator;
         _valueResolver = valueResolver;
         _traceDepencySorterInput = traceDependencySorterInput;

@@ -295,7 +295,8 @@ public sealed class StObjEngine : IDisposable
                                                         configurator,
                                                         configurator,
                                                         group.SimilarConfigurations.Select( b => b.Name! ),
-                                                        code );
+                                                        code,
+                                                        group.TypeCache );
             stObjC.RevertOrderingNames = _config.Configuration.RevertOrderingNames;
             using( _monitor.OpenInfo( group.IsUnifiedPure ? "Registering only IPoco and IRealObjects (Purely Unified BinPath)." : "Registering types." ) )
             {

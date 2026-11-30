@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using CK.Core;
+using CK.TypeCache;
 using Microsoft.CodeAnalysis;
 
 #nullable enable
@@ -19,6 +20,7 @@ public partial class CKTypeCollector : IAutoServiceKindComputeFacade
     readonly IDynamicAssembly _tempAssembly;
     readonly IServiceProvider _serviceProvider;
     readonly ExtMemberInfoFactory _memberInfoFactory;
+    readonly GlobalTypeCache _typeCache;
     // The registered IPoco interfaces (in registration order): the PocoTypeSystemBuilder discovers the families.
     readonly List<Type> _pocoInterfaces;
     readonly Dictionary<Assembly, bool> _assemblies;
@@ -39,9 +41,14 @@ public partial class CKTypeCollector : IAutoServiceKindComputeFacade
     /// <param name="serviceProvider">Service provider used for attribute constructor injection. Must not be null.</param>
     /// <param name="tempAssembly">The temporary <see cref="IDynamicAssembly"/>.</param>
     /// <param name="names">Optional list of names for the final StObjMap. When null or empty, a single empty string is the default name.</param>
+    /// <param name="typeCache">
+    /// The type cache of the run: the <see cref="PocoTypeSystemBuilder"/> discovers the Poco families from it.
+    /// A new one by default.
+    /// </param>
     public CKTypeCollector( IServiceProvider serviceProvider,
                             IDynamicAssembly tempAssembly,
-                            IEnumerable<string>? names = null )
+                            IEnumerable<string>? names = null,
+                            GlobalTypeCache? typeCache = null )
     {
         Throw.CheckNotNullArgument( serviceProvider );
         Throw.CheckNotNullArgument( tempAssembly );
@@ -59,6 +66,7 @@ public partial class CKTypeCollector : IAutoServiceKindComputeFacade
 
         KindDetector = new CKTypeKindDetector();
         _memberInfoFactory = new ExtMemberInfoFactory();
+        _typeCache = typeCache ?? new GlobalTypeCache();
         _pocoInterfaces = new List<Type>();
         _alsoRegisteredTypes = new List<Type>();
         _alsoRegister = _alsoRegisteredTypes.Add;
@@ -267,7 +275,7 @@ public partial class CKTypeCollector : IAutoServiceKindComputeFacade
             var pocoTypeSystemBuilder = new PocoTypeSystemBuilder( _memberInfoFactory );
             using( monitor.OpenInfo( "Initializing Poco Type System builder." ) )
             {
-                bool success = pocoTypeSystemBuilder.Initialize( monitor, KindDetector, _pocoInterfaces );
+                bool success = pocoTypeSystemBuilder.Initialize( monitor, _pocoInterfaces.Select( _typeCache.Get ) );
                 _tempAssembly.Memory.Add( typeof( IPocoTypeSystemBuilder ), pocoTypeSystemBuilder );
                 Throw.DebugAssert( "The extension method GetPocoTypeSystemBuilder() provides it.", _tempAssembly.GetPocoTypeSystemBuilder() == pocoTypeSystemBuilder );
                 PocoStubs pocoStubs;

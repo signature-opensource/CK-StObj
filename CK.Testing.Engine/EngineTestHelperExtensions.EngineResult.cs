@@ -64,18 +64,14 @@ public static partial class EngineTestHelperExtensions
     /// </para>
     /// </summary>
     /// <param name="engineResult">This engine result.</param>
-    /// <param name="alterPocoTypeSystem">Optional configurator for the <see cref="IPocoTypeSystemBuilder"/>.</param>
     /// <param name="configureServices">Optional services configurator.</param>
     /// <param name="binPathName">The <see cref="BinPathConfiguration.Name"/>. Must be an existing BinPath or a <see cref="ArgumentException"/> is thrown.</param>
     /// <returns>The fully configured service provider.</returns>
     public static AutomaticServices CreateAutomaticServices( this EngineResult engineResult,
-                                                             Action<IPocoTypeSystemBuilder>? alterPocoTypeSystem = null,
                                                              Action<IServiceCollection>? configureServices = null,
                                                              string binPathName = "First" )
     {
         var b = engineResult.FindRequiredBinPath( binPathName );
-        var pocoTypeSystem = b.PocoTypeSystemBuilder;
-        if( pocoTypeSystem?.IsLocked is false ) alterPocoTypeSystem?.Invoke( pocoTypeSystem );
         return b.LoadMap( TestHelper.Monitor ).CreateAutomaticServices( configureServices );
     }
 
