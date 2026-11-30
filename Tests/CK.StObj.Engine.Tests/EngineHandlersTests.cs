@@ -186,9 +186,64 @@ public sealed class PocoReaderAttributeImpl : EngineAttributeImpl<ICachedType, P
     }
 }
 
+[AttributeUsage( AttributeTargets.Class )]
+public sealed class ConfigurationReaderAttribute : EngineAttribute
+{
+    public ConfigurationReaderAttribute()
+        : base( "CK.StObj.Engine.Tests.ConfigurationReaderAttributeImpl, CK.StObj.Engine.Tests" )
+    {
+    }
+}
+
+/// <summary>
+/// Reads the Compile view of the configuration of the singleton that it decorates.
+/// </summary>
+[ReaDI]
+public sealed class ConfigurationReaderAttributeImpl : EngineAttributeImpl<ICachedType, ConfigurationReaderAttribute>
+{
+    [ReaDI]
+    public void Read( IActivityMonitor monitor, AppGenContext app )
+    {
+        if( app.TryReadConfiguration<EngineHandlersTests.SingletonModel>( monitor, DecoratedItem, out var model ) )
+        {
+            lock( TraceHandlerAttributeImpl.Calls ) TraceHandlerAttributeImpl.Calls.Add( $"Read {model?.Name} {app.Group.GroupName}" );
+        }
+    }
+}
+
 [TestFixture]
 public class EngineHandlersTests
 {
+    [ConfigurationModel]
+    public sealed class SingletonModel
+    {
+        [Compile]
+        public string Name { get; init; } = "Default";
+    }
+
+    [ConfigurationSection( "Configured" )]
+    [ConfigurationReader]
+    public sealed class ConfiguredSingleton
+    {
+        public ConfiguredSingleton( SingletonModel configuration ) { }
+    }
+
+    [Test]
+    public async Task a_handler_reads_the_configuration_that_the_run_receives_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
+        configuration.ForceRun = true;
+        configuration.FirstBinPath.Types.Add( typeof( ConfiguredSingleton ) );
+        var appContext = ImmutableConfigurationSection.CreateFromJson( "ckonf", """{ "App": { "Singletons": { "Configured": { "Name": "From ckonf" } } } }""" );
+        (await CKEngine.RunAsync( configuration, TestHelper.Monitor, appContextConfiguration: appContext )).ShouldNotBeNull().Status.ShouldBe( RunStatus.Succeed );
+        TraceHandlerAttributeImpl.Calls.ShouldBe( ["Read From ckonf First"] );
+
+        // Without configuration: the defaults.
+        TraceHandlerAttributeImpl.Calls.Clear();
+        (await CKEngine.RunAsync( configuration, TestHelper.Monitor )).ShouldNotBeNull().Status.ShouldBe( RunStatus.Succeed );
+        TraceHandlerAttributeImpl.Calls.ShouldBe( ["Read Default First"] );
+    }
+
     [TraceHandler( "A" )]
     public sealed class A : IRealObject { }
 

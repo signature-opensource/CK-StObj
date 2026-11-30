@@ -3,6 +3,7 @@ using CK.Core;
 using CK.Engine.ReaDI;
 using CK.TypeCache;
 using CK.TypeSet;
+using Microsoft.Extensions.Configuration;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -30,8 +31,17 @@ public static partial class CKEngine
     /// The result of a previous analysis of the assemblies of this configuration (the App builder computes the type sets
     /// of its Apps before running the engine): reused when the BinPaths didn't change.
     /// </param>
+    /// <param name="appContextConfiguration">
+    /// The configuration of the AppContext: the "ckonf.json" of its Builder as the Builder read it
+    /// (<see cref="AppContextConfiguration.Configuration"/>). The handlers read the configuration of the configurable
+    /// types from it (see <see cref="GenContext.TryReadConfiguration{TModel}"/>, <see cref="AppGenContext.TryReadConfiguration{TModel}"/>).
+    /// Null when there is none (a "CKSetup.xml", a test): the configurable types have their defaults.
+    /// </param>
     /// <returns>A <see cref="EngineResult"/> or null if this configuration is invalid.</returns>
-    public static async Task<EngineResult?> RunAsync( this EngineConfiguration configuration, IActivityMonitor monitor, AssemblyCache.Result? assemblies = null )
+    public static async Task<EngineResult?> RunAsync( this EngineConfiguration configuration,
+                                                      IActivityMonitor monitor,
+                                                      AssemblyCache.Result? assemblies = null,
+                                                      IConfiguration? appContextConfiguration = null )
     {
         var typeGroups = BinPathTypeGroup.Run( monitor, configuration, assemblies );
         if( typeGroups == null )
@@ -41,17 +51,19 @@ public static partial class CKEngine
         var groups = typeGroups.Groups.Select( tG => new BinPathGroup( tG ) ).ToImmutableArray();
         bool success = typeGroups.Success
                        && CheckRequiredEngines( monitor, typeGroups.AssemblyCache )
-                       && await RunAsync( monitor, configuration, typeGroups.Groups, groups ).ConfigureAwait( false );
+                       && await RunAsync( monitor, configuration, typeGroups.Groups, groups, appContextConfiguration ).ConfigureAwait( false );
         return new EngineResult( success ? RunStatus.Succeed : RunStatus.Failed, configuration, groups );
     }
 
     static async Task<bool> RunAsync( IActivityMonitor monitor,
                                       EngineConfiguration configuration,
                                       IReadOnlyList<BinPathTypeGroup> typeGroups,
-                                      ImmutableArray<BinPathGroup> groups )
+                                      ImmutableArray<BinPathGroup> groups,
+                                      IConfiguration? appContextConfiguration )
     {
-        // One App context per group: the first group is the unified one.
-        var gen = new GenContext( typeGroups );
+        // One App context per group: the first group is the unified one. Each App finds its section in the configuration
+        // of the AppContext.
+        var gen = new GenContext( typeGroups, appContextConfiguration );
         // Temporary use of the good old StObjEngine.
         using var bridge = new LegacyBridge( monitor, configuration, gen );
         for( int i = 0; i < groups.Length; i++ )
