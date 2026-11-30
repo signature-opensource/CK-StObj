@@ -12,7 +12,6 @@ namespace CK.Setup;
 /// <list type="number">
 ///     <item>Nullable &lt;=&gt; Non Nullable (this why only non nullable types need to be exposed by a set)</item>
 ///     <item>Any type =&gt; its <see cref="IPocoType.ObliviousType"/></item>
-///     <item>A <see cref="IUnionPocoType"/> =&gt; at least one of its <see cref="IOneOfPocoType.AllowedTypes"/></item>
 ///     <item>A <see cref="IBasicRefPocoType"/> =&gt; all its <see cref="IBasicRefPocoType.BaseTypes"/>.</item>
 ///     <item>Any type =&gt; its <see cref="IPocoType.RegularType"/>.</item>
 ///     <item>Any collection =&gt; all its <see cref="ICollectionPocoType.ItemTypes"/></item>

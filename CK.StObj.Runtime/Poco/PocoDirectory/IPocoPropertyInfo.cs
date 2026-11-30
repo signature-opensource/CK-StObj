@@ -30,10 +30,4 @@ public interface IPocoPropertyInfo
     /// Gets all the property implementation across the different interfaces.
     /// </summary>
     IReadOnlyList<IExtPropertyInfo> DeclaredProperties { get; }
-
-    /// <summary>
-    /// Gets the <see cref="IUnionTypeCollector"/> if this property is a Union type.
-    /// </summary>
-    IUnionTypeCollector? UnionTypeDefinition { get; }
-
 }

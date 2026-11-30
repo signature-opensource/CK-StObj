@@ -183,8 +183,7 @@ sealed class PocoCopyGenerator
             return;
         }
         if( !f.Type.IsNullable ) tB.Append( "if( v != null ) " );
-        // The union type setter checks the allowed types.
-        tB.Append( f.Type.Kind == PocoTypeKind.UnionType ? f.Name : f.PrivateFieldName )
+        tB.Append( f.PrivateFieldName )
           .Append( " = " ).Append( Convert( f.Type, "v" ) ).Append( ";" ).NewLine();
     }
 

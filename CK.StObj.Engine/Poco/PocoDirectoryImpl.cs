@@ -174,39 +174,14 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
                         {
                             tB.Append( "Throw.CheckNotNullArgument( value );" ).NewLine();
                         }
-                        // UnionType: check against the allowed types.
-                        if( f.Type is IUnionPocoType uT )
+                        tB.Append( f.PrivateFieldName );
+                        if( f.Type.CSharpName != f.Type.ImplTypeName )
                         {
-                            Throw.DebugAssert( f.Type.Kind == PocoTypeKind.UnionType );
-                            // Generates the "static Type[] _vXXXAllowed" array.
-                            fieldPart.Append( "static readonly Type[] " ).Append( f.PrivateFieldName ).Append( "Allowed = " )
-                                     .AppendArray( uT.AllowedTypes.Select( u => u.Type ) ).Append( ";" ).NewLine();
-
-                            if( f.Type.IsNullable ) tB.Append( "if( value != null )" ).OpenBlock();
-
-                            // Generates the check.
-                            tB.Append( "Type tV = value.GetType();" ).NewLine()
-                              .Append( "if( !" ).Append( f.PrivateFieldName ).Append( "Allowed" )
-                              .Append( ".Any( t => t.IsAssignableFrom( tV ) ) )" )
-                                .OpenBlock()
-                                .Append( "Throw.ArgumentException( \"value\", $\"Unexpected Type '{tV}' in UnionType. Allowed types are: '" )
-                                .Append( uT.AllowedTypes.Select( tU => tU.CSharpName ).Concatenate( "', '" ) )
-                                .Append( "'.\");" )
-                                .CloseBlock();
-                            if( f.Type.IsNullable ) tB.CloseBlock();
-                            tB.Append( f.PrivateFieldName ).Append( " = value;" );
+                            tB.Append( " = (" ).Append( f.Type.ImplTypeName ).Append( ")value;" );
                         }
                         else
                         {
-                            tB.Append( f.PrivateFieldName );
-                            if( f.Type.CSharpName != f.Type.ImplTypeName )
-                            {
-                                tB.Append( " = (" ).Append( f.Type.ImplTypeName ).Append( ")value;" );
-                            }
-                            else
-                            {
-                                tB.Append( " = value;" );
-                            }
+                            tB.Append( " = value;" );
                         }
                         tB.CloseBlock()
                           .CloseBlock();

@@ -4,11 +4,6 @@
     <LangVersion>11</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="Poco\Json\**" />
-    <EmbeddedResource Remove="Poco\Json\**" />
-    <None Remove="Poco\Json\**" />
-  </ItemGroup>
-  <ItemGroup>
     <!-- Temporary adaptation until CK.Engine fully replaces this package. -->
     <PackageReference Include="CK.TypeSet" Version="36.0.2-0.uc.4.ci.87" />
     <PackageReference Include="CK.CodeGen" Version="18.0.0-0.uc.2.ci.23" />

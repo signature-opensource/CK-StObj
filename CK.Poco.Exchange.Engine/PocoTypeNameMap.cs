@@ -20,10 +20,6 @@ namespace CK.Setup;
 ///   This can be changed by overriding <see cref="MakeAnonymousRecord"/>.
 ///   </item>
 ///   <item>
-///   For <see cref="IUnionPocoType"/> it is "T1|T2|...".
-///   This can be changed by overriding <see cref="MakeUnionType"/>.
-///   </item>
-///   <item>
 ///   For <see cref="INamedPocoType"/> (but not anonymous records) it defaults to the <see cref="INamedPocoType.ExternalOrCSharpName"/>.
 ///   This can be changed by overriding <see cref="MakeNamedType"/>.
 ///   </item>
@@ -116,14 +112,6 @@ public class PocoTypeNameMap : IPocoTypeNameMap
                 MakeAnonymousRecord( r, fields, out name, out nullableName );
                 return;
             }
-            case PocoTypeKind.UnionType:
-            {
-                var u = (IUnionPocoType)t;
-                var allowed = u.AllowedTypes.Where( _typeSet.Contains );
-                Throw.DebugAssert( allowed.Any() );
-                MakeUnionType( u, allowed, out name, out nullableName );
-                return;
-            }
         }
         if( t is INamedPocoType namedType )
         {
@@ -171,26 +159,6 @@ public class PocoTypeNameMap : IPocoTypeNameMap
     {
         name = namedType.ExternalOrCSharpName;
         nullableName = namedType.Nullable.ExternalOrCSharpName;
-    }
-
-    /// <summary>
-    /// Makes a name for a <see cref="IUnionPocoType"/>.
-    /// </summary>
-    /// <param name="t">The non nullable union type.</param>
-    /// <param name="allowedTypes">The allowed types filtered by the <see cref="TypeSet"/>.</param>
-    /// <param name="name">Name for the non nullable type.</param>
-    /// <param name="nullableName">Name for the nullable type.</param>
-    protected virtual void MakeUnionType( IUnionPocoType t, IEnumerable<IPocoType> allowedTypes, out string name, out string nullableName )
-    {
-        var b = new StringBuilder();
-        foreach( var a in allowedTypes )
-        {
-            if( b.Length > 0 ) b.Append( '|' );
-            b.Append( GetName( a ) );
-        }
-        name = b.ToString();
-        b.Append( '?' );
-        nullableName = b.ToString();
     }
 
     /// <summary>

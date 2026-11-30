@@ -17,7 +17,7 @@ sealed partial class ImportCodeGenerator
         foreach( var t in _nameMap.SerializedObservableTypes )
         {
             Throw.DebugAssert( t.IsSerializedObservable );
-            Throw.DebugAssert( t.Kind is not PocoTypeKind.Any and not PocoTypeKind.AbstractPoco and not PocoTypeKind.UnionType );
+            Throw.DebugAssert( t.Kind is not PocoTypeKind.Any and not PocoTypeKind.AbstractPoco );
 
             var typeName = _nameMap.GetName( t );
             var readFunction = functionMap.GetReadFunctionName( t );

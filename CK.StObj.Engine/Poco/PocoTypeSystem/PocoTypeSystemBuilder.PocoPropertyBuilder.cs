@@ -39,9 +39,8 @@ public sealed partial class PocoTypeSystemBuilder
                 return null;
             }
             Throw.DebugAssert( _bestReg != null && _bestProperty != null );
-            // Now that we know that there are no issues on the unified type across the property implementations:
-            //  - We handle the potential UnionType type.
-            //  - Or check the default value instance if there's one that will apply to the field.
+            // Now that we know that there are no issues on the unified type across the property implementations,
+            // checks the default value instance if there's one that will apply to the field.
             //
             // First, check the pathological case of an existing null default on a non null property.
             if( _defaultValue != null
@@ -52,198 +51,18 @@ public sealed partial class PocoTypeSystemBuilder
                 return null;
             }
 
-            IPocoType? finalType;
-            if( props.UnionTypeDefinition != null )
+            if( _defaultValue != null
+                && _defaultValue.SimpleValue != null
+                && !_bestReg.Type.IsAssignableFrom( _defaultValue.SimpleValue.GetType() ) )
             {
-                Throw.DebugAssert( "Only 'object' property can be used for union types.", _bestReg.Kind == PocoTypeKind.Any );
-                // This has the awful side effect to alter the _defaultValue...
-                // But I'm tired and lazy.
-                finalType = HandleUnionTypeDefinition( monitor, props );
-                if( finalType == null ) return null;
+                monitor.Error( $"Invalid DefaultValue attribute on {props}: default value {_defaultValue} is not compatible with type '{_bestReg.CSharpName}'." );
+                return null;
             }
-            else
-            {
-                if( _defaultValue != null
-                    && _defaultValue.SimpleValue != null
-                    && !_bestReg.Type.IsAssignableFrom( _defaultValue.SimpleValue.GetType() ) )
-                {
-                    monitor.Error( $"Invalid DefaultValue attribute on {props}: default value {_defaultValue} is not compatible with type '{_bestReg.CSharpName}'." );
-                    return null;
-                }
-                finalType = _bestReg;
-            }
-
             return new PrimaryPocoField( props,
-                                         finalType,
+                                         _bestReg,
                                          _fieldAccessKind,
                                          p,
                                          _defaultValue );
-        }
-
-        IUnionPocoType? HandleUnionTypeDefinition( IActivityMonitor monitor, IPocoPropertyInfo prop )
-        {
-            Throw.DebugAssert( _bestReg != null && prop.UnionTypeDefinition != null );
-            var isNullable = _bestReg.IsNullable;
-            bool success = true;
-            // The final list of Poco types to build.
-            List<IPocoType> types = new List<IPocoType>();
-            foreach( var pU in prop.UnionTypeDefinition.Types )
-            {
-                var nInfo = pU.GetHomogeneousNullabilityInfo( monitor );
-                if( nInfo == null ) return null;
-                // The Value Tuple union type definition is always not nullable just like all its types:
-                // the nullability depends only on the object property nullability.
-                if( nInfo.IsNullable )
-                {
-                    monitor.Error( $"{pU.DeclaringType!.DeclaringType!:N}.UnionTypes.{prop.Name}: union type definition must be a non nullable value tuple." );
-                    return null;
-                }
-                if( !nInfo.Type.IsValueTuple() )
-                {
-                    monitor.Error( $"Property '{prop.Name}' of the nested 'class {pU.DeclaringType.DeclaringType!:N}.UnionTypes' must be a value tuple (current type is {nInfo.Type:C})." );
-                    return null;
-                }
-                var reusableContext = new MemberContext( pU );
-                foreach( var tInfo in nInfo.GenericTypeArguments )
-                {
-                    if( tInfo.Type == typeof( object ) )
-                    {
-                        monitor.Error( $"'{pU.DeclaringType!.DeclaringType!:N}.UnionTypes.{prop.Name}' cannot define the type 'object' since this would erase all possible types." );
-                        success = false;
-                    }
-                    // No nullable definition must exist: the nullability depends only on the object property nullability.
-                    if( tInfo.IsNullable )
-                    {
-                        monitor.Error( $"{pU.DeclaringType!.DeclaringType!:N}.UnionTypes.{prop.Name}: type definition '{tInfo.Type:C}' must not be nullable: nullability of the union type is defined by the 'object' property nullability." );
-                        success = false;
-                    }
-                    if( success )
-                    {
-                        // Variance and nullability handling needs thoughts...
-                        //
-                        // A List<int> is not related to a List<int?>. We can keep both and let the user deal with
-                        // this complexity.
-                        // But for List<User> and List<User?> a choice must be made: which one should be kept?
-                        // Or should this be forbidden?
-                        // The answer depends on the point of view: is a UnionType definition a mean to "relax" a type or
-                        // a mean to "constrain" it? Adding a type to a union type is clearly "relaxing" it: does it mean 
-                        // that List<User?> should win against a List<User> type? Maybe not, because a UnionType is a "writable":
-                        // when the user states that List<User> is supported, she doesn't want a List<User?> to "come back"
-                        // (with unexpected nulls in the list).
-                        // Note that null variance is actually the same as type variance (T <: T?), this List<T>/List<T?>
-                        // is a example of List<T>/List<X> with T <: X.
-                        //
-                        // If we consider the user to be aware of all the types defined in an union type, the question is
-                        // "What does it mean to define both List<User> and List<User?> types?".
-                        // There seems to be no answer: we have no way to know which type "came first" and which type is the
-                        // "amendment". To unambiguously resolve this we'd need a kind of "Replace" trait on the type definition
-                        // We don't have this capability easily and this seems rather useless.
-                        //
-                        // If we consider that the user is not aware of all the defined types, then a defined
-                        // type should not be "widen" or "narrowed": union types must be unrelated to each others so
-                        // that pattern matching on them will be deterministic.
-                        //
-                        // After a lot of thoughts to this, the answer is to rely on the "CanBeExtended" flag:
-                        //  - When true, types can be widened.
-                        //  - When false, types must be unrelated.
-                        //
-                        reusableContext.Reset();
-                        var oneType = _system.Register( monitor, reusableContext, tInfo );
-                        if( oneType == null ) return null;
-                        // If the value is nullable, we project the nullability on each type
-                        // of the union.
-                        if( isNullable )
-                        {
-                            oneType = oneType.Nullable;
-                        }
-                        var oneTypeToAdd = oneType;
-                        for( int i = 0; i < types.Count; ++i )
-                        {
-                            var tE = types[i];
-                            if( tE.IsSamePocoType( oneType ) )
-                            {
-                                monitor.Warn( $"{prop}: UnionType '{oneType.CSharpName}' duplicated. Removing one." );
-                                oneTypeToAdd = null;
-                            }
-                            else if( tE.IsSubTypeOf( oneType ) )
-                            {
-                                if( prop.UnionTypeDefinition.CanBeExtended )
-                                {
-                                    monitor.Warn( $"{prop}: UnionType '{oneType.CSharpName}' is more general than '{tE.CSharpName}'. Removing the second one." );
-                                    oneTypeToAdd = null;
-                                }
-                                else
-                                {
-                                    monitor.Error( $"{prop}: Ambiguous UnionType '{oneType.CSharpName}' is more general than '{tE.CSharpName}'. Since CanBeExtended is false, types in the union must be unrelated." );
-                                    success = false;
-                                }
-                            }
-                            else if( oneType.IsSubTypeOf( tE ) )
-                            {
-                                if( prop.UnionTypeDefinition.CanBeExtended )
-                                {
-                                    monitor.Warn( $"{prop}: UnionType '{tE.CSharpName}' is more general than '{oneType.CSharpName}'. Removing the second one." );
-                                    types.RemoveAt( i-- );
-                                }
-                                else
-                                {
-                                    monitor.Error( $"{prop}: Ambiguous UnionType '{tE.CSharpName}' is more general than '{oneType.CSharpName}'. Since CanBeExtended is false, types in the union must be unrelated." );
-                                    success = false;
-                                }
-                            }
-                        }
-                        if( success && oneTypeToAdd != null ) types.Add( oneType );
-                    }
-                }
-            }
-            if( success )
-            {
-                // Types must be in a deterministic order for the PocoType.KeyUnionTypes to be correct.
-                // Before sorting, take the first type in the "visible/user defined" order that can handle a default value.
-                var tDef = types.FirstOrDefault( t => !t.DefaultValueInfo.IsDisallowed );
-                types.Sort( ( t1, t2 ) => StringComparer.Ordinal.Compare( t1.CSharpName, t2.CSharpName ) );
-                var unionType = _system.RegisterUnionType( monitor, types );
-                Throw.DebugAssert( unionType != null && !unionType.IsNullable );
-
-                // Handle default value now.
-                if( _defaultValue != null )
-                {
-                    if( _defaultValue.SimpleValue != null
-                        && !unionType.AllowedTypes.Any( t => t.Type.IsAssignableFrom( _defaultValue.SimpleValue.GetType() ) ) )
-                    {
-                        string sTypes = unionType.AllowedTypes.Select( t => t.CSharpName ).Concatenate( "', '" );
-                        monitor.Error( $"Invalid DefaultValue attribute on {prop}: default value {_defaultValue} is not compatible with any of the union type '{sTypes}'." );
-                        return null;
-                    }
-                    // We have a default value (even if it is null - the fact that the property is not nullable in this case has been done above)
-                    // that is compatible with the union type. This is fine.
-                }
-                else
-                {
-                    // There's no default value. We must try to synthesize one from the first type that is "defaultable" since we need
-                    // an object instance for the field's default value if the property is not nullable.
-                    if( !unionType.IsNullable )
-                    {
-                        if( tDef == null )
-                        {
-                            monitor.Error( $"Unable to resolve a default value for non nullable {prop}." );
-                            return null;
-                        }
-                        if( tDef.DefaultValueInfo.DefaultValue != null )
-                        {
-                            // The type itself has a valid field default value.
-                            _defaultValue = (FieldDefaultValue)tDef.DefaultValueInfo.DefaultValue;
-                        }
-                        else
-                        {
-                            _defaultValue = FieldDefaultValue.CreateFromDefaultValue( monitor, _system, tDef.Type );
-                            if( _defaultValue == null ) return null;
-                        }
-                    }
-                }
-                return isNullable ? unionType.Nullable : unionType;
-            }
-            return null;
         }
 
         /// <summary>

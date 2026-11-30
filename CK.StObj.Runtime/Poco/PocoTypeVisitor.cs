@@ -37,9 +37,6 @@ namespace CK.Setup;
 ///     Collections visits their <see cref="ICollectionPocoType.ItemTypes"/>.
 ///     </item>
 ///     <item>
-///     <see cref="IUnionPocoType"/> visits its <see cref="IOneOfPocoType.AllowedTypes"/>.
-///     </item>
-///     <item>
 ///     Visiting the <see cref="PocoTypeKind.Any"/> (like any other basic types) don't visit anything else.
 ///     </item>
 ///     <item>
@@ -131,7 +128,6 @@ public class PocoTypeVisitor<T> where T : class, ILightPocoTypeSet
             case IAbstractPocoType abstractPoco: VisitAbstractPoco( abstractPoco ); break;
             case ICollectionPocoType collection: VisitCollection( collection ); break;
             case IRecordPocoType record: VisitRecord( record ); break;
-            case IUnionPocoType union: VisitUnion( union ); break;
             case IEnumPocoType e: VisitEnum( e ); break;
             default:
                 Throw.DebugAssert( t.Kind == PocoTypeKind.Any || t.Kind == PocoTypeKind.Basic );
@@ -195,15 +191,6 @@ public class PocoTypeVisitor<T> where T : class, ILightPocoTypeSet
     protected virtual void VisitCollection( ICollectionPocoType collection )
     {
         foreach( var itemType in collection.ItemTypes ) Visit( itemType );
-    }
-
-    /// <summary>
-    /// Visits the <see cref="IOneOfPocoType.AllowedTypes"/>, calling <see cref="Visit(IPocoType)"/>
-    /// </summary>
-    /// <param name="union">The union type.</param>
-    protected virtual void VisitUnion( IUnionPocoType union )
-    {
-        foreach( var itemType in union.AllowedTypes ) Visit( itemType );
     }
 
     /// <summary>

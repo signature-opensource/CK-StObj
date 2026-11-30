@@ -105,7 +105,6 @@ sealed partial class ImportCodeGenerator
             {
                 switch( type.Kind )
                 {
-                    case PocoTypeKind.UnionType:
                     case PocoTypeKind.Any:
                         r = ObjectReader;
                         break;

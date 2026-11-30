@@ -70,10 +70,5 @@ public enum PocoTypeKind
     /// <summary>
     /// A <c>Dictionary&lt;,&gt;</c> of Poco type (<see cref="ICollectionPocoType"/>).
     /// </summary>
-    Dictionary,
-
-    /// <summary>
-    /// An <c>object</c> constrained to a set of allowed types (<see cref="IUnionPocoType"/>).
-    /// </summary>
-    UnionType
+    Dictionary
 }

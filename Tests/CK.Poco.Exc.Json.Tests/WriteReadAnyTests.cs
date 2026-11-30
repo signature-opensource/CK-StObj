@@ -224,13 +224,7 @@ public partial class WriteReadAnyTests
 
     public interface IDestination : IPoco
     {
-        [UnionType]
-        object Destination { get; set; }
-
-        class UnionTypes
-        {
-            public (string, int, List<string>) Destination { get; }
-        }
+        object? Destination { get; set; }
 
         public static IDestination CreateRandom( PocoDirectory directory, Random r )
         {
@@ -240,11 +234,10 @@ public partial class WriteReadAnyTests
 
     static void FillRandom( Random r, IDestination o )
     {
-        o.Destination = r.Next( 3 ) switch
+        o.Destination = r.Next( 2 ) switch
         {
             0 => r.Next( 1000000 ),
-            1 => Util.GetRandomBase64UrlString( 20 ),
-            _ => new List<string>() { Util.GetRandomBase64UrlString( 6 ), Util.GetRandomBase64UrlString( 4 ), Util.GetRandomBase64UrlString( 2 ) }
+            _ => Util.GetRandomBase64UrlString( 20 )
         };
     }
 

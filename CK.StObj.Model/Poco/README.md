@@ -160,8 +160,7 @@ On the data side, we must be confident that the Poco model IS a superset of what
 type or a construct is missing, it could be easily added).
 
 - We work in C#: we know our language capabilities, the basic types we need. We can support them once for all.
-- We believe that the "Poco compliant types" we support are enough to model any "exchange data" notably with the
-support of the support of a union type (the `oneof`) for IPoco property.
+- We believe that the "Poco compliant types" we support are enough to model any "exchange data".
 
 ## This is an ongoing work...
 

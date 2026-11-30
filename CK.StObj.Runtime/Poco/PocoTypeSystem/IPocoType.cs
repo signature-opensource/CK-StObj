@@ -32,7 +32,6 @@ public interface IPocoType : IAnnotationSet
     /// <list type="bullet">
     ///     <item>This starts with <see cref="IAbstractPocoType"/> that have no <see cref="IAbstractPocoType.PrimaryPocoTypes"/>.</item>
     ///     <item>Generic <see cref="IAbstractPocoType"/> that have any implementation less <see cref="IAbstractPocoType.GenericArguments"/> type are also implementation less.</item>
-    ///     <item><see cref="IUnionPocoType"/> that have all their <see cref="IOneOfPocoType.AllowedTypes"/> implementation less are also implementation less.</item>
     ///     <item>Collections with any implementation less generic parameter types are also implementation less.</item>
     ///     <item>
     ///     Abstract read only collections (<see cref="ICollectionPocoType.IsAbstractReadOnly"/>) are implementation less.
@@ -48,9 +47,8 @@ public interface IPocoType : IAnnotationSet
 
     /// <summary>
     /// Gets whether this type is polymorphic.
-    /// Polymorphic types are <see cref="PocoTypeKind.Any"/>, <see cref="PocoTypeKind.AbstractPoco"/>
-    /// and <see cref="PocoTypeKind.UnionType"/> (and the <see cref="PocoTypeKind.Basic"/> <see cref="ExtendedCultureInfo"/>
-    /// because it can be a <see cref="NormalizedCultureInfo"/>).
+    /// Polymorphic types are <see cref="PocoTypeKind.Any"/> and <see cref="PocoTypeKind.AbstractPoco"/>
+    /// (and the <see cref="PocoTypeKind.Basic"/> <see cref="ExtendedCultureInfo"/> because it can be a <see cref="NormalizedCultureInfo"/>).
     /// <para>
     /// <see cref="ICollectionPocoType.IsAbstractReadOnly"/> are also polymorphic (but <see cref="ICollectionPocoType.IsAbstractCollection"/>
     /// are not).
@@ -136,13 +134,6 @@ public interface IPocoType : IAnnotationSet
     ///     </description>
     ///   </item>
     ///   <item>
-    ///     <term>Union types</term>
-    ///     <description>
-    ///         The oblivious type is the union type where all <see cref="IOneOfPocoType.AllowedTypes"/> are oblivious
-    ///         and is the nullable (a union type is considered as a reference type).
-    ///     </description>
-    ///   </item>
-    ///   <item>
     ///     All other types: enum, basic types (nullable for reference types), any (nullable), structs (Named record),
     ///     <see cref="IAbstractPocoType"/>, <see cref="ISecondaryPocoType"/> and <see cref="IPrimaryPocoType"/> are their own oblivious.
     ///   </item>
@@ -194,7 +185,7 @@ public interface IPocoType : IAnnotationSet
     /// <list type="bullet">
     ///     <item>Final type of a value type is its non nullable.</item>
     ///     <item>Final type of a reference type is either null or its nullable (oblivious reference types are nullable).</item>
-    ///     <item><see cref="PocoTypeKind.Any"/>, <see cref="PocoTypeKind.AbstractPoco"/> and <see cref="PocoTypeKind.UnionType"/> have no final type.</item>
+    ///     <item><see cref="PocoTypeKind.Any"/> and <see cref="PocoTypeKind.AbstractPoco"/> have no final type.</item>
     ///     <item>Abstract read only collections (see <see cref="ICollectionPocoType.IsAbstractReadOnly"/>) have no final type.</item>
     ///     <item>A <see cref="IBasicRefPocoType"/> with an abstract <see cref="Type"/> has no final type.</item>
     ///     <item>
@@ -233,7 +224,7 @@ public interface IPocoType : IAnnotationSet
 
     /// <summary>
     /// Gets whether this type exists in its serializable form: it is non nullable, regular and is either final or its nullable is final.
-    /// <see cref="PocoTypeKind.Any"/>, <see cref="PocoTypeKind.AbstractPoco"/> and <see cref="PocoTypeKind.UnionType"/> are never observable (thay have no final type).
+    /// <see cref="PocoTypeKind.Any"/> and <see cref="PocoTypeKind.AbstractPoco"/> are never observable (they have no final type).
     /// <para>
     /// There is no <c>SerializedObservableType</c> and this is intended as it would introduce an ambiguity
     /// regarding the final type that will be selected for abstract collection (<see cref="ICollectionPocoType.IsAbstractCollection"/>):
@@ -279,8 +270,7 @@ public interface IPocoType : IAnnotationSet
         /// <summary>
         /// Gets the owner of this type reference.
         /// Can be a a record or primary Poco <see cref="ICompositePocoType"/> (its fields), a <see cref="ICollectionPocoType"/> (its item types),
-        /// a <see cref="IUnionPocoType"/> (its allowed types), a generic <see cref="IAbstractPocoType"/> (its generic arguments) or a
-        /// <see cref="IEnumPocoType"/> (its underlying type).
+        /// a generic <see cref="IAbstractPocoType"/> (its generic arguments) or a <see cref="IEnumPocoType"/> (its underlying type).
         /// </summary>
         IPocoType Owner { get; }
 
@@ -303,14 +293,11 @@ public interface IPocoType : IAnnotationSet
         ///         the index of the generic argument.
         ///     </item>
         ///     <item>
-        ///         For <see cref="IUnionPocoType"/> union types this is the index in the <see cref="IOneOfPocoType.AllowedTypes"/>.
-        ///     </item>
-        ///     <item>
         ///         For <see cref="IEnumPocoType"/> types this is 0 (the <see cref="IEnumPocoType.UnderlyingType"/>.
         ///     </item>
         ///     <item>
         ///         This index is -1 for a back reference from the <see cref="ObliviousType"/>. This applies to (the Owner can be):
-        ///         a <see cref="IUnionPocoType"/>, a <see cref="ICollectionPocoType"/> or a <see cref="PocoTypeKind.AnonymousRecord"/>.
+        ///         a <see cref="ICollectionPocoType"/> or a <see cref="PocoTypeKind.AnonymousRecord"/>.
         ///     </item>
         /// </list>
         /// This doesn't track the relationship between <see cref="ISecondaryPocoType"/>, <see cref="IAbstractPocoType"/> and
@@ -324,7 +311,7 @@ public interface IPocoType : IAnnotationSet
 
     /// <summary>
     /// Gets the head of a linked list of the <see cref="IPocoField"/>, <see cref="ICollectionPocoType.ItemTypes"/>
-    /// or <see cref="IOneOfPocoType.AllowedTypes"/> that directly references this type.
+    /// or generic arguments that directly references this type.
     /// </summary>
     ITypeRef? FirstBackReference { get; }
 

@@ -367,8 +367,6 @@ partial class PocoDirectoryBuilder
         {
             tB.AddInterfaceImplementation( i );
 
-            // Caches the "class UnionType" properties.
-            MemberInfo[]? cacheUnionTypesDef = null;
             var propertyInfos = i.GetProperties();
             foreach( var p in propertyInfos )
             {
@@ -427,29 +425,13 @@ partial class PocoDirectoryBuilder
                     }
                     else
                     {
-                        // Quick check of UnionType attribute existence.
-                        bool hasUnionType = extP.CustomAttributesData.Any( a => a.AttributeType == typeof( UnionTypeAttribute ) );
-                        if( hasUnionType && cacheUnionTypesDef == null )
-                        {
-                            Type? u = i.GetNestedType( "UnionTypes", BindingFlags.Public | BindingFlags.NonPublic );
-                            if( u == null )
-                            {
-                                monitor.Error( $"[UnionType] attribute on '{i.ToCSharpName()}.{p.Name}' requires a nested " +
-                                               $"'class UnionTypes {{ public (int,string) {p.Name} {{ get; }} }}' with the types. " +
-                                               $"Here, (int,string) is just an example of course." );
-                                success = false;
-                                cacheUnionTypesDef = Array.Empty<PropertyInfo>();
-                            }
-                            else cacheUnionTypesDef = u.GetProperties();
-                        }
                         success &= HandlePocoProperty( monitor,
                                                        memberInfoFactory,
                                                        properties,
                                                        propertyList,
                                                        ref dimPropertyNames,
                                                        i,
-                                                       extP,
-                                                       hasUnionType ? cacheUnionTypesDef : null );
+                                                       extP );
                     }
                     if( success )
                     {
@@ -507,8 +489,7 @@ partial class PocoDirectoryBuilder
                                     List<PocoPropertyInfo> propertyList,
                                     ref List<string>? dimPropertyNames,
                                     Type tInterface,
-                                    IExtPropertyInfo p,
-                                    MemberInfo[]? unionTypesDef )
+                                    IExtPropertyInfo p )
     {
         Throw.DebugAssert( p.DeclaringType == tInterface && p.PropertyInfo.GetMethod != null );
 
@@ -545,42 +526,6 @@ partial class PocoDirectoryBuilder
             return false;
         }
         pocoProperty.DeclaredProperties.Add( p );
-        // Handles UnionType definition.
-        if( unionTypesDef != null )
-        {
-            if( p.Type != typeof( object ) )
-            {
-                monitor.Error( $"{pocoProperty} is a UnionType: its type can only be 'object' or 'object?'." );
-                return false;
-            }
-            var propDef = unionTypesDef.FirstOrDefault( f => f.Name == p.Name );
-            if( propDef == null )
-            {
-                monitor.Error( $"The nested class UnionTypes requires a public value tuple '{p.Name}' property." );
-                return false;
-            }
-            // The lookup in custom attributes data guaranties that the attribute exists.
-            var attr = p.GetCustomAttributes<UnionTypeAttribute>().First();
-            if( pocoProperty.UnionTypeDefinition == null )
-            {
-                pocoProperty.UnionTypeDefinition = new UnionTypeCollector( attr.CanBeExtended, memberInfoFactory.Create( propDef ) );
-            }
-            else
-            {
-                bool canBeExtended = pocoProperty.UnionTypeDefinition.CanBeExtended;
-                if( canBeExtended != attr.CanBeExtended )
-                {
-                    monitor.Error( $"{pocoProperty} is a UnionType that can{(canBeExtended ? "" : "not")} be extended but '{p.DeclaringType.ToCSharpName( false )}.{p.Name}' can{(canBeExtended ? "not" : "")} be extended. All property definitions of a IPoco family must agree on this." );
-                    return false;
-                }
-                if( !canBeExtended )
-                {
-                    monitor.Error( $"{pocoProperty} is a UnionType that cannot be extended." );
-                    return false;
-                }
-                pocoProperty.UnionTypeDefinition.Types.Add( memberInfoFactory.Create( propDef ) );
-            }
-        }
         return true;
     }
 

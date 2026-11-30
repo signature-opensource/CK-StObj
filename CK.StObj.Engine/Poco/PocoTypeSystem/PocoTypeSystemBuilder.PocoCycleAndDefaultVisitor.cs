@@ -133,12 +133,6 @@ partial class PocoTypeSystemBuilder
             // is under the responsibility of the user code.
         }
 
-        protected override void VisitUnion( IUnionPocoType union )
-        {
-            // We are not interested in union type variants since we don't have a [UnionTypeDefault(...)]
-            // or a [UnionType<T>( IsDefault = true)] (yet?).
-        }
-
         protected override void VisitSecondaryPoco( ISecondaryPocoType secondary )
         {
             // Do not visit the Primary, only its fields: this acts as an alias without

@@ -4,11 +4,6 @@
     <LangVersion>11</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="Poco\Json\**" />
-    <EmbeddedResource Remove="Poco\Json\**" />
-    <None Remove="Poco\Json\**" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\CK.StObj.Runtime\CK.StObj.Runtime.csproj" />
     <PackageReference Include="CK.CodeGen.Roslyn" Version="18.0.0-0.uc.2.ci.23" />
     <PackageReference Include="CK.Core" Version="27.0.0-0.uc" />

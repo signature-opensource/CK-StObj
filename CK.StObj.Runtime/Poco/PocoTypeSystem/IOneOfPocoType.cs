@@ -3,8 +3,7 @@ using System.Collections.Generic;
 namespace CK.Setup;
 
 /// <summary>
-/// Union type of Poco type.
-/// This applies to <see cref="IAbstractPocoType"/> and <see cref="IUnionPocoType"/>.
+/// A type that is one of a set of Poco types: this applies to <see cref="IAbstractPocoType"/>.
 /// </summary>
 public interface IOneOfPocoType : IPocoType
 {

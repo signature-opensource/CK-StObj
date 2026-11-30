@@ -44,9 +44,6 @@ namespace CK.Setup;
 ///         their <see cref="ICollectionPocoType.ConcreteCollection"/>.
 ///     </item>
 ///     <item>
-///         <see cref="IUnionPocoType"/> visits its <see cref="IOneOfPocoType.AllowedTypes"/> (same as base <see cref="PocoTypeVisitor{T}"/>).
-///     </item>
-///     <item>
 ///         <see cref="IEnumPocoType"/> visits its <see cref="IEnumPocoType.UnderlyingType"/>.
 ///     </item>
 ///     <item>

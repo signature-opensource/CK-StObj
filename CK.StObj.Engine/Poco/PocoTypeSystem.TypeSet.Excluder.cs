@@ -14,8 +14,8 @@ sealed partial class PocoTypeSystem
     {
         // We can work with a simple array of integer:
         // 0 for excluded, >= 1 for included.
-        // - For back ref aware types that can live with a variable number of types (IUnionPocoType for their AllowedTypes
-        //   and ICompositePocoType for their field's types), this is the count of included back reference.
+        // - For back ref aware types that can live with a variable number of types (ICompositePocoType for their field's types),
+        //   this is the count of included back reference.
         // - ICollectionPocoType (for their ItemTypes) and IAbstractPocoType (for their generic arguments) are back ref aware types that
         //   require all their types.
         //   - For ICollectionPocoType this is initialized to 1 (like back ref unaware types): as soon as a referenced type is
@@ -96,11 +96,6 @@ sealed partial class PocoTypeSystem
                         backRefCount[t.Index >> 1] = fieldCount;
                         break;
                     }
-                    case IUnionPocoType u:
-                        // Allower ensures these.
-                        Throw.DebugAssert( "At least one type in the union is included.", u.AllowedTypes.Any( source.Contains ) );
-                        backRefCount[t.Index >> 1] = u.AllowedTypes.Count( source.Contains );
-                        break;
                     case IAbstractPocoType abs:
                     {
                         // Allower ensures these.

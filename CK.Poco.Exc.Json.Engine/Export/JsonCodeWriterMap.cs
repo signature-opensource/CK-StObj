@@ -22,7 +22,6 @@ sealed class JsonCodeWriterMap : Setup.ExportCodeWriterMap
     {
         switch( t.Kind )
         {
-            case PocoTypeKind.UnionType:
             case PocoTypeKind.AbstractPoco:
             case PocoTypeKind.Any:
                 // Mapped to the Any.

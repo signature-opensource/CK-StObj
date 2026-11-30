@@ -291,8 +291,7 @@ partial class PocoType : IPocoType
                                 && Kind != PocoTypeKind.Array
                                 && Kind != PocoTypeKind.List
                                 && Kind != PocoTypeKind.HashSet
-                                && Kind != PocoTypeKind.Dictionary
-                                && Kind != PocoTypeKind.UnionType );
+                                && Kind != PocoTypeKind.Dictionary );
             return false;
         }
     }
@@ -311,8 +310,7 @@ partial class PocoType : IPocoType
                             || Kind == PocoTypeKind.Array
                             || Kind == PocoTypeKind.List
                             || Kind == PocoTypeKind.HashSet
-                            || Kind == PocoTypeKind.Dictionary
-                            || Kind == PocoTypeKind.UnionType );
+                            || Kind == PocoTypeKind.Dictionary );
         var r = _firstRef;
         while( r != null )
         {
@@ -332,15 +330,14 @@ partial class PocoType : IPocoType
                             && Kind != PocoTypeKind.Array
                             && Kind != PocoTypeKind.List
                             && Kind != PocoTypeKind.HashSet
-                            && Kind != PocoTypeKind.Dictionary
-                            && Kind != PocoTypeKind.UnionType );
+                            && Kind != PocoTypeKind.Dictionary );
     }
 
     /// <summary>
     /// <see cref="BasicRefType.IsPolymorphic"/> overrides this (polymorphism for BasicRefType is declarative).
     /// <see cref="AbstractReadOnlyCollectionType"/> overrides this to return true.
     /// </summary>
-    public virtual bool IsPolymorphic => _kind is PocoTypeKind.Any or PocoTypeKind.AbstractPoco or PocoTypeKind.UnionType;
+    public virtual bool IsPolymorphic => _kind is PocoTypeKind.Any or PocoTypeKind.AbstractPoco;
 
     /// <inheritdoc/>
     public bool IsOblivious => ObliviousType == this;
@@ -388,8 +385,8 @@ partial class PocoType : IPocoType
     /// <summary>
     /// Returns the ObliviousType by default except for <see cref="PocoTypeKind.Any"/> (that is not a final type).
     /// <see cref="BasicRefType"/> overrides this to return null if its Type is abstract.
-    /// <see cref="AbstractPocoType"/> and <see cref="AbstractPocoBase"/>, <see cref="AbstractReadOnlyCollectionType"/>
-    /// and <see cref="UnionType"/> override this to always return null.
+    /// <see cref="AbstractPocoType"/>, <see cref="AbstractPocoBase"/> and <see cref="AbstractReadOnlyCollectionType"/>
+    /// override this to always return null.
     /// Mutable collections (<see cref="ListOrSetOrArrayType"/> and <see cref="DictionaryType"/>) and <see cref="RecordNamedType"/> are the
     /// only ones to have their own final type.
     /// </summary>
@@ -402,9 +399,7 @@ partial class PocoType : IPocoType
     /// All Basic types are allowed (DateTime and string are BasicTypeWithDefaultValue that
     /// overrides this). Concrete collections have their own default (new List, Array.Empty, etc.).
     /// <para>
-    /// The only case where we disallow is object (Any), AbstractPoco, abstract readonly list/set/dictionary and UnionType:
-    /// union type default is handled at the field level based on the DefaultValue attribute (like the others)
-    /// or based on the first type in the variants definition that can provide a default value.
+    /// The only case where we disallow is object (Any), AbstractPoco and abstract readonly list/set/dictionary.
     /// </para>
     /// <para>
     /// The <see cref="UserMessage"/>, <see cref="SimpleUserMessage"/> and <see cref="FormattedString"/> value types are special cases as
@@ -418,7 +413,6 @@ partial class PocoType : IPocoType
             Throw.DebugAssert( "All other PocoType override this.",
                                Kind == PocoTypeKind.Any
                                || (Kind == PocoTypeKind.Basic && !(Type == typeof( string ) || Type == typeof( DateTime )))
-                               || Kind == PocoTypeKind.UnionType
                                || Kind == PocoTypeKind.AbstractPoco
                                || this is AbstractReadOnlyCollectionType );
 

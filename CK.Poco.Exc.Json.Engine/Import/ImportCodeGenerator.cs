@@ -15,7 +15,7 @@ delegate void CodeReader( ICodeWriter write, string variableName );
 
 /// <summary>
 /// Before 2024-02 array was "T[]" (instead of "A(T)").
-/// UnionType, CollectionType and anonymous record types are impacted.
+/// CollectionType and anonymous record types are impacted.
 /// </summary>
 sealed class LegacyArrayName : PocoTypeNameMap
 {

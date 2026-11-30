@@ -1003,33 +1003,4 @@ public sealed partial class PocoTypeSystemBuilder : IPocoTypeSystemBuilder
             return new RecordNamedField( r, idx, fInfo.Name, tField, defValue, originator );
         }
     }
-
-    IUnionPocoType RegisterUnionType( IActivityMonitor monitor, List<IPocoType> types )
-    {
-        var a = types.ToImmutableArray();
-        var k = new PocoType.KeyUnionTypes( a, out bool isOblivious );
-        IPocoType? obliviousType = null;
-        if( !isOblivious )
-        {
-            var bO = ImmutableArray.CreateBuilder<IPocoType>( a.Length );
-            for( int i = 0; i < a.Length; i++ )
-            {
-                bO.Add( a[i].ObliviousType );
-            }
-            var kO = new PocoType.KeyUnionTypes( bO.MoveToImmutable(), out var _ );
-            Throw.DebugAssert( !kO.Equals( k ) );
-            if( !_typeCache.TryGetValue( kO, out obliviousType ) )
-            {
-                obliviousType = PocoType.CreateUnion( monitor, this, kO, null ).ObliviousType;
-                Throw.DebugAssert( "Union type Oblivious is the nullable.", obliviousType.IsNullable );
-                _typeCache.Add( kO, obliviousType );
-            }
-        }
-        if( !_typeCache.TryGetValue( k, out var result ) )
-        {
-            result = PocoType.CreateUnion( monitor, this, k, obliviousType );
-            _typeCache.Add( k, result );
-        }
-        return (IUnionPocoType)result;
-    }
 }

@@ -21,10 +21,6 @@ partial class PocoDirectoryBuilder
 
         IReadOnlyList<IExtPropertyInfo> IPocoPropertyInfo.DeclaredProperties => DeclaredProperties;
 
-        public UnionTypeCollector? UnionTypeDefinition { get; set; }
-
-        IUnionTypeCollector? IPocoPropertyInfo.UnionTypeDefinition => UnionTypeDefinition;
-
         public PocoPropertyInfo( int initialIndex, string name )
         {
             DeclaredProperties = new List<IExtPropertyInfo>();
