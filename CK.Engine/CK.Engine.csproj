@@ -4,11 +4,11 @@
     <LangVersion>11</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="CK.TypeSet" Version="36.0.2-0.uc.4.ci.93" />
+    <PackageReference Include="CK.TypeSet" Version="36.0.2-0.uc.4.ci.95" />
     <!-- The engine handlers: the run is a ReaDI run. -->
-    <PackageReference Include="CK.Engine.ReaDI" Version="36.0.2-0.uc.4.ci.93" />
+    <PackageReference Include="CK.Engine.ReaDI" Version="36.0.2-0.uc.4.ci.95" />
     <!-- The scopes of the run (GenContext, AppGenContext) and its core actions. -->
-    <PackageReference Include="CK.Engine.Core" Version="36.0.2-0.uc.4.ci.93" />
+    <PackageReference Include="CK.Engine.Core" Version="36.0.2-0.uc.4.ci.95" />
   </ItemGroup>
   <!-- Hopefully temporary... -->
   <ItemGroup>
