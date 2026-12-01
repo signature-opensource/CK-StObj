@@ -26,15 +26,11 @@ sealed class RunningEngineConfiguration : IRunningEngineConfiguration
         _binPathGroups = groups.Select( g => new RunningBinPathGroup( configuration, g ) ).ToList();
     }
 
-    internal bool Initialize( IActivityMonitor monitor, out bool canSkipRun )
+    internal void Initialize( IActivityMonitor monitor )
     {
-        // Lets be optimistic.
-        canSkipRun = true;
-        // Provides the canSkipRun to each group.
         foreach( var g in _binPathGroups )
         {
-            if( !g.Initialize( monitor, Configuration.ForceRun, ref canSkipRun ) ) return false;
+            g.Initialize( monitor );
         }
-        return true;
     }
 }

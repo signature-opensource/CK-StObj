@@ -15,17 +15,6 @@ public interface IStObjEngineConfigureContext
     IStObjEngineStatus EngineStatus { get; }
 
     /// <summary>
-    /// Gets or sets whether the run can be sipped.
-    /// This can only transition from true to false (setting it to true if it's false has no effect).
-    /// <para>
-    /// It's initial value is determined by <see cref="EngineConfiguration.ForceRun"/> and by each
-    /// <see cref="IRunningBinPathGroup.GeneratedAssembly"/> and <see cref="IRunningBinPathGroup.GeneratedSource"/>
-    /// availability.
-    /// </para>
-    /// </summary>
-    bool CanSkipRun { get; set; }
-
-    /// <summary>
     /// Gets the engine configuration.
     /// </summary>
     IRunningEngineConfiguration EngineConfiguration { get; }

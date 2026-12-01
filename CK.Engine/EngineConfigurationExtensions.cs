@@ -72,9 +72,6 @@ public static partial class CKEngine
         }
         using( monitor.OpenInfo( "Running Engine." ) )
         {
-            // The legacy engine decides whether the generated artifacts are up to date: then no handler is called.
-            if( !bridge.Engine.Initialize( out bool canSkipRun ) ) return false;
-            if( canSkipRun ) return bridge.Engine.RunSkipped();
             // The implementations of the engine attributes of the types of the Apps are handlers too.
             var readi = new ReaDIEngine( typeGroups[0].TypeCache,
                                          gen,

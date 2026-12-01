@@ -81,16 +81,14 @@ public interface IRunningBinPathGroup
     string Names { get; }
 
     /// <summary>
-    /// Gets whether at least one <see cref="BinPathConfiguration.GenerateSourceFiles"/> in <see cref="SimilarConfigurations"/> is true
-    /// and the <see cref="GeneratedSource"/> is not already up to date.
+    /// Gets whether at least one <see cref="BinPathConfiguration.GenerateSourceFiles"/> in <see cref="SimilarConfigurations"/> is true.
     /// </summary>
     [MemberNotNullWhen( true, nameof( GeneratedSource ) )]
     bool SaveSource { get; }
 
     /// <summary>
     /// Gets whether the generated source code must be parsed and/or compiled.
-    /// This is by default the max of <see cref="BinPathConfiguration.CompileOption"/> from the <see cref="SimilarConfigurations"/>
-    /// but can be set to <see cref="CompileOption.None"/> if <see cref="GeneratedAssembly"/> is already up to date.
+    /// This is the max of <see cref="BinPathConfiguration.CompileOption"/> from the <see cref="SimilarConfigurations"/>.
     /// </summary>
     CompileOption CompileOption { get; }
 
@@ -109,12 +107,12 @@ public interface IRunningBinPathGroup
     GeneratedG0Artifact? GeneratedSource { get; }
 
     /// <summary>
-    /// Gets the <see cref="IStObjEngineMap"/> for this BinPath if the run has not been skipped.
+    /// Gets the <see cref="IStObjEngineMap"/> for this BinPath once its types are collected (null before).
     /// </summary>
     IStObjEngineMap? EngineMap { get; }
 
     /// <summary>
-    /// Gets the <see cref="IPocoTypeSystemBuilder"/> for this BinPath if the run has not been skipped.
+    /// Gets the <see cref="IPocoTypeSystemBuilder"/> for this BinPath once its types are collected (null before).
     /// </summary>
     IPocoTypeSystemBuilder? PocoTypeSystemBuilder { get; }
 

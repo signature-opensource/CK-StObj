@@ -26,7 +26,7 @@ public sealed partial class EngineResult
         }
 
         /// <summary>
-        /// Gets whether this BinPath succeed, failed or have been skipped.
+        /// Gets whether this BinPath succeed or failed.
         /// </summary>
         public RunStatus Status => _group.Status;
 

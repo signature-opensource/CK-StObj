@@ -76,7 +76,7 @@ sealed class RunningBinPathGroup : IRunningBinPathGroup
 
     GeneratedFileArtifactWithTextSignature CreateAssembly( BinPathConfiguration c ) => new GeneratedFileArtifactWithTextSignature( c.OutputPath.AppendPart( _generatedDllName ) );
 
-    internal bool Initialize( IActivityMonitor monitor, bool forceRun, ref bool canSkipRun )
+    internal void Initialize( IActivityMonitor monitor )
     {
         if( IsUnifiedPure )
         {
@@ -85,7 +85,7 @@ sealed class RunningBinPathGroup : IRunningBinPathGroup
                                && _compileOption == CompileOption.None
                                && _similarConfigurations.Single() == _configuration
                                && _runSignature.IsZero );
-            return true;
+            return;
         }
         CompileOption compile = CompileOption.None;
         bool source = false;
@@ -97,52 +97,15 @@ sealed class RunningBinPathGroup : IRunningBinPathGroup
         _compileOption = compile;
         _saveSource = source ? SaveSourceLevel.SaveSource : SaveSourceLevel.None;
 
-        if( _runSignature.IsZero )
+        // No known code base SHA1: the source code is generated to compute it.
+        if( _runSignature.IsZero && _saveSource == SaveSourceLevel.None )
         {
-            // No known code base SHA1.
-            // Retrieving the SHA1 (if forceSetup is false) from the existing generated source and/or assembly
-            // is easily doable but pointless: the Engine is runnning in-process without known SHA1, with 
-            // a set of types that is specific and with no way to have any clue about
-            // their "content" (even for two consecutive identical set of types, their code, attributes or the
-            // code of the generators may have changed between 2 runs).
-            // In this usage, the goal is to correctly manage the G0.cs and CK.GeneratedAssembly files.
-            if( _saveSource == SaveSourceLevel.None )
-            {
-                monitor.Info( $"Source code for '{Names}' will be generated to compute the SHA1 but will not be saved." );
-                // This level doesn't need to be exposed since CK.Engine
-                // will generate the source code even if SaveSource is false: this level is here to avoid setting
-                // SaveSource to true here so that CopyArtifactsFromHead will not update any files.
-                _saveSource = SaveSourceLevel.RequiredForSHA1;
-            }
-            canSkipRun = false;
+            monitor.Info( $"Source code for '{Names}' will be generated to compute the SHA1 but will not be saved." );
+            // This level doesn't need to be exposed since CK.Engine
+            // will generate the source code even if SaveSource is false: this level is here to avoid setting
+            // SaveSource to true here so that CopyArtifactsFromHead will not update any files.
+            _saveSource = SaveSourceLevel.RequiredForSHA1;
         }
-        else if( !forceRun && (_saveSource != SaveSourceLevel.None || compile != CompileOption.None) )
-        {
-            // A code base SHA1 is provided.
-            // If we can find this map in the already available StObjMap, we may skip the run.
-            var mapInfo = StObjContextRoot.GetMapInfo( _runSignature, monitor );
-            if( mapInfo != null )
-            {
-                monitor.Info( $"An existing StObjMap with the signature is already loaded: setting SaveSource to false and CompileOption to None for BinPaths {Names}." );
-                _saveSource = SaveSourceLevel.None;
-                _compileOption = CompileOption.None;
-            }
-            else
-            {
-                if( _saveSource != SaveSourceLevel.None && _generatedSource.GetSignature( monitor ) == _runSignature )
-                {
-                    monitor.Info( $"Source '{_generatedSource}' is up to date. Setting SaveSource to false for BinPaths {Names}." );
-                    _saveSource = SaveSourceLevel.None;
-                }
-                if( compile != CompileOption.None && _generatedAssembly.GetSignature( monitor ) == _runSignature )
-                {
-                    monitor.Info( $"Assembly '{_generatedAssembly}' is up to date. Setting CompileOption to None for BinPaths {Names}." );
-                    _compileOption = CompileOption.None;
-                }
-            }
-            canSkipRun &= _saveSource == SaveSourceLevel.None && _compileOption == CompileOption.None;
-        }
-        return true;
     }
 
     /// <inheritdoc />

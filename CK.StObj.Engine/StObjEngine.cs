@@ -13,8 +13,7 @@ namespace CK.Setup;
 /// <summary>
 /// The legacy engine. CK.Engine owns the run and calls its phases, in this order:
 /// <list type="number">
-/// <item><see cref="Initialize(out bool)"/>.</item>
-/// <item>When the run can be skipped, <see cref="RunSkipped()"/> and nothing else.</item>
+/// <item><see cref="Initialize()"/>.</item>
 /// <item><see cref="Collect()"/> and <see cref="RunAspects()"/>.</item>
 /// <item>For each group, <see cref="GenerateCode(int)"/>: CK.Engine then completes the code of the group, signs, saves
 /// and compiles it (see <see cref="SetRunSignature(int, SHA1Value)"/>).</item>
@@ -88,39 +87,17 @@ public sealed class StObjEngine : IDisposable
     public IReadOnlyList<IRunningBinPathGroup> Groups => _config.Groups;
 
     /// <summary>
-    /// Initializes the groups, creates and configures the aspects.
+    /// Initializes the groups, creates and configures the aspects of the <see cref="EngineConfiguration.Aspects"/>
+    /// of the configuration: the aspects that it contains when this method is called.
     /// </summary>
-    /// <param name="canSkipRun">
-    /// True when the generated artifacts (the <c>G0.cs</c> and the generated assembly) are up to date and no aspect
-    /// requires a run: <see cref="RunSkipped()"/> must be called.
-    /// </param>
     /// <returns>True on success, false on error.</returns>
-    public bool Initialize( out bool canSkipRun )
+    public bool Initialize()
     {
         Throw.CheckState( _status == null );
-        if( !_config.Initialize( _monitor, out canSkipRun ) )
-        {
-            return false;
-        }
-        // If canSkipRun is true here it means that regarding the 2 core generated
-        // artifacts (G0.cs and GeneratedAssembly), there is nothing to do.
+        _config.Initialize( _monitor );
         _status = new Status( _monitor );
-        _startContext = new EngineConfigureContext( _monitor, _config, _status, canSkipRun );
+        _startContext = new EngineConfigureContext( _monitor, _config, _status );
         _startContext.CreateAndConfigureAspects( () => _status.Success = false );
-        canSkipRun = _startContext.CanSkipRun;
-        return _status.Success;
-    }
-
-    /// <summary>
-    /// Handles a skipped run: updates the generated artifacts of the similar BinPaths and calls the aspects.
-    /// </summary>
-    /// <returns>True on success, false on error.</returns>
-    public bool RunSkipped()
-    {
-        Throw.CheckState( _status != null && _startContext != null && _startContext.CanSkipRun );
-        _monitor.Info( "Skipping run." );
-        _status.Success &= UpdateGeneratedArtifacts( _config.Groups );
-        _startContext.OnSkippedRun( () => _status.Success = false );
         return _status.Success;
     }
 

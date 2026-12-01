@@ -35,28 +35,17 @@ public static partial class EngineTestHelperExtensions
     }
 
     /// <summary>
-    /// Calls the <see cref="CKEngine.RunAsync(EngineConfiguration, IActivityMonitor)"/> on the <see cref="Monitoring.IMonitorTestHelperCore.Monitor"/>.
+    /// Calls the <see cref="CKEngine.RunAsync(EngineConfiguration, IActivityMonitor)"/> on the <see cref="Monitoring.IMonitorTestHelperCore.Monitor"/>:
+    /// the run must succeed.
     /// </summary>
     /// <param name="configuration">This configuration.</param>
-    /// <param name="allowSkippedRun">False to forbid a <see cref="RunStatus.Skipped"/>.</param>
     /// <returns>The engine result.</returns>
-    public static async Task<EngineResult> RunSuccessfullyAsync( this EngineConfiguration configuration, bool allowSkippedRun = true )
+    public static async Task<EngineResult> RunSuccessfullyAsync( this EngineConfiguration configuration )
     {
         var r = await RunAsync( configuration ).ConfigureAwait( false );
-        if( allowSkippedRun )
+        if( r.Status is RunStatus.Failed )
         {
-            if( r.Status is RunStatus.Failed )
-            {
-                Throw.CKException( $"Engine run failed." );
-            }
-            TestHelper.Monitor.Info( $"Engine status '{r.Status}'." );
-        }
-        else
-        {
-            if( r.Status is not RunStatus.Succeed )
-            {
-                Throw.CKException( $"Engine run status '{r.Status}'." );
-            }
+            Throw.CKException( $"Engine run failed." );
         }
         return r;
     }

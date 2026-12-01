@@ -45,8 +45,6 @@ public class DynamicGenerationTests
             return true;
         }
 
-        public bool OnSkippedRun( IActivityMonitor monitor ) => true;
-
         public bool RunPreCode( IActivityMonitor monitor, IStObjEngineRunContext context ) => true;
 
         public bool RunPostCode( IActivityMonitor monitor, IStObjEnginePostCodeRunContext context ) => true;

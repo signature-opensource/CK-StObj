@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 using static CK.Testing.MonitorTestHelper;
 
 namespace CK.StObj.Engine.Tests;
@@ -211,6 +212,68 @@ public sealed class ConfigurationReaderAttributeImpl : EngineAttributeImpl<ICach
     }
 }
 
+[AttributeUsage( AttributeTargets.Class )]
+public sealed class LegacyAspectContributorAttribute : EngineAttribute
+{
+    public LegacyAspectContributorAttribute()
+        : base( "CK.StObj.Engine.Tests.LegacyAspectContributorAttributeImpl, CK.StObj.Engine.Tests" )
+    {
+    }
+}
+
+/// <summary>
+/// Adds a legacy aspect configuration to the configuration of the legacy engine: the aspect is created with the others.
+/// </summary>
+[ReaDI]
+public sealed class LegacyAspectContributorAttributeImpl : EngineAttributeImpl<ICachedType, LegacyAspectContributorAttribute>
+{
+    [ReaDI]
+    public void AddAspect( GenContext gen, LegacyEngineConfiguration configuration )
+    {
+        configuration.Configuration.AddAspect( new ContributedAspectConfiguration() );
+        lock( TraceHandlerAttributeImpl.Calls ) TraceHandlerAttributeImpl.Calls.Add( "AddAspect" );
+    }
+}
+
+public sealed class ContributedAspectConfiguration : EngineAspectConfiguration
+{
+    public override string AspectType => "CK.StObj.Engine.Tests.ContributedAspect, CK.StObj.Engine.Tests";
+
+    public ContributedAspectConfiguration()
+    {
+    }
+
+    public ContributedAspectConfiguration( XElement e )
+    {
+    }
+
+    public override XElement SerializeXml( XElement e ) => e;
+}
+
+/// <summary>
+/// The legacy aspect of <see cref="ContributedAspectConfiguration"/>: records its calls.
+/// </summary>
+public sealed class ContributedAspect : IStObjEngineAspect
+{
+    public ContributedAspect( ContributedAspectConfiguration configuration )
+    {
+    }
+
+    static bool Trace( string call )
+    {
+        lock( TraceHandlerAttributeImpl.Calls ) TraceHandlerAttributeImpl.Calls.Add( call );
+        return true;
+    }
+
+    public bool Configure( IActivityMonitor monitor, IStObjEngineConfigureContext context ) => Trace( "Configure" );
+
+    public bool RunPreCode( IActivityMonitor monitor, IStObjEngineRunContext context ) => Trace( "RunPreCode" );
+
+    public bool RunPostCode( IActivityMonitor monitor, IStObjEnginePostCodeRunContext context ) => Trace( "RunPostCode" );
+
+    public bool Terminate( IActivityMonitor monitor, IStObjEngineTerminateContext context ) => Trace( "Terminate" );
+}
+
 [TestFixture]
 public class EngineHandlersTests
 {
@@ -232,7 +295,6 @@ public class EngineHandlersTests
     public async Task a_handler_reads_the_configuration_that_the_run_receives_Async()
     {
         var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
-        configuration.ForceRun = true;
         configuration.FirstBinPath.Types.Add( typeof( ConfiguredSingleton ) );
         var appContext = ImmutableConfigurationSection.CreateFromJson( "ckonf", """{ "App": { "Singletons": { "Configured": { "Name": "From ckonf" } } } }""" );
         (await CKEngine.RunAsync( configuration, TestHelper.Monitor, appContextConfiguration: appContext )).ShouldNotBeNull().Status.ShouldBe( RunStatus.Succeed );
@@ -272,7 +334,6 @@ public class EngineHandlersTests
     public async Task a_handler_registers_a_Poco_type_that_a_later_handler_sees_in_the_locked_type_system_Async()
     {
         var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
-        configuration.ForceRun = true;
         // The reader is before the registrar in the default order (the names of their types).
         configuration.FirstBinPath.Types.Add( typeof( WithPocoReader ), typeof( WithPocoRegistrar ) );
         await configuration.RunSuccessfullyAsync();
@@ -283,7 +344,6 @@ public class EngineHandlersTests
     public async Task a_handler_burns_a_value_before_the_map_is_generated_Async()
     {
         var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
-        configuration.ForceRun = true;
         configuration.FirstBinPath.Types.Add( typeof( WithBurnValue ) );
         BurnValueAttributeImpl.GeneratedCode = null;
         await configuration.RunSuccessfullyAsync();
@@ -297,7 +357,6 @@ public class EngineHandlersTests
     public async Task the_steps_are_called_in_order_and_the_handlers_in_the_order_of_their_types_Async()
     {
         var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
-        configuration.ForceRun = true;
         configuration.FirstBinPath.Types.Add( typeof( B ), typeof( A ) );
         await configuration.RunSuccessfullyAsync();
         TraceHandlerAttributeImpl.Calls.ShouldBe( [
@@ -313,7 +372,6 @@ public class EngineHandlersTests
     public async Task on_error_the_OnError_actions_are_called_in_the_reverse_order_instead_of_the_Ending_ones_Async()
     {
         var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
-        configuration.ForceRun = true;
         configuration.FirstBinPath.Types.Add( typeof( A ), typeof( Failing ) );
         using( TestHelper.Monitor.CollectTexts( out var logs ) )
         {
@@ -333,7 +391,6 @@ public class EngineHandlersTests
     public async Task an_invalid_action_is_an_error_Async()
     {
         var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
-        configuration.ForceRun = true;
         configuration.FirstBinPath.Types.Add( typeof( WithBadHandler ) );
         using( TestHelper.Monitor.CollectTexts( out var logs ) )
         {
@@ -347,7 +404,6 @@ public class EngineHandlersTests
     public async Task the_App_actions_of_a_handler_are_called_only_for_the_Apps_that_contain_its_type_Async()
     {
         var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
-        configuration.ForceRun = true;
         configuration.FirstBinPath.Types.Add( typeof( A ) );
         var second = new BinPathConfiguration
         {
@@ -369,11 +425,23 @@ public class EngineHandlersTests
         TraceHandlerAttributeImpl.Calls.Count( c => c == "A Gen" ).ShouldBe( 1 );
     }
 
+    [LegacyAspectContributor]
+    public sealed class WithLegacyAspectContributor : IRealObject { }
+
+    [Test]
+    public async Task a_handler_adds_a_legacy_aspect_configuration_before_the_legacy_aspects_are_created_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
+        configuration.FirstBinPath.Types.Add( typeof( WithLegacyAspectContributor ) );
+        configuration.Aspects.ShouldBeEmpty();
+        await configuration.RunSuccessfullyAsync();
+        TraceHandlerAttributeImpl.Calls.ShouldBe( ["AddAspect", "Configure", "RunPreCode", "RunPostCode", "Terminate"] );
+    }
+
     [Test]
     public async Task an_action_that_takes_the_LegacyAppCode_is_called_after_the_legacy_code_generation_Async()
     {
         var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
-        configuration.ForceRun = true;
         configuration.FirstBinPath.Types.Add( typeof( WithLegacyCodeReader ) );
         await configuration.RunSuccessfullyAsync();
         TraceHandlerAttributeImpl.Calls.ShouldBe( ["Read CK.StObj.GeneratedRootContext First"] );

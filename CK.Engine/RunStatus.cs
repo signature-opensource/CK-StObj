@@ -6,11 +6,6 @@ namespace CK.Setup;
 public enum RunStatus
 {
     /// <summary>
-    /// The engine has done nothing.
-    /// </summary>
-    Skipped = 0,
-
-    /// <summary>
     /// The engine succeedded.
     /// </summary>
     Succeed = 1,

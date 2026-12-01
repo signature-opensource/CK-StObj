@@ -55,12 +55,10 @@ sealed class EngineConfigureContext : IStObjEngineConfigureContext
     readonly EngineAspectTrampoline<IStObjEngineConfigureContext> _trampoline;
 
     List<Type>? _explicitRegisteredTypes;
-    bool _canSkipRun;
 
     internal EngineConfigureContext( IActivityMonitor monitor,
                                           RunningEngineConfiguration config,
-                                          IStObjEngineStatus status,
-                                          bool canSkipRun )
+                                          IStObjEngineStatus status )
     {
         _monitor = monitor;
         _config = config;
@@ -70,7 +68,6 @@ sealed class EngineConfigureContext : IStObjEngineConfigureContext
         _container = new Container( this );
         _configureOnlycontainer = new SimpleServiceContainer( _container );
         _trampoline = new EngineAspectTrampoline<IStObjEngineConfigureContext>( this );
-        _canSkipRun = canSkipRun;
     }
 
     public IStObjEngineStatus EngineStatus => _status;
@@ -80,13 +77,6 @@ sealed class EngineConfigureContext : IStObjEngineConfigureContext
         Throw.CheckNotNullArgument( type );
         _explicitRegisteredTypes ??= new List<Type>();
         _explicitRegisteredTypes.Add( type );
-    }
-
-    /// <inheritdoc/>
-    public bool CanSkipRun
-    {
-        get => _canSkipRun;
-        set => _canSkipRun &= value;
     }
 
     public RunningEngineConfiguration EngineConfiguration => _config;
@@ -168,22 +158,5 @@ sealed class EngineConfigureContext : IStObjEngineConfigureContext
             if( success ) _container.ConfigureDone( _monitor );
         }
     }
-
-    internal void OnSkippedRun( Func<bool> onError )
-    {
-        foreach( var a in _aspects )
-        {
-            try
-            {
-                if( !a.OnSkippedRun( _monitor ) ) onError();
-            }
-            catch( Exception ex )
-            {
-                _monitor.Error( ex );
-                onError();
-            }
-        }
-    }
-
 
 }

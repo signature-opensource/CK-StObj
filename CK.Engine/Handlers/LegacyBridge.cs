@@ -7,17 +7,18 @@ using System.Linq;
 namespace CK.Setup;
 
 /// <summary>
-/// The handler that runs the phases of the legacy <see cref="StObjEngine"/>. Its <see cref="StObjEngine.Initialize(out bool)"/>
-/// is called by the engine before the ReaDI run since it decides whether the run is skipped.
+/// The handler that runs the phases of the legacy <see cref="StObjEngine"/>.
 /// </summary>
 [ReaDI]
 sealed class LegacyBridge : IDisposable
 {
     readonly StObjEngine _engine;
+    readonly EngineConfiguration _configuration;
     bool _collected;
 
     internal LegacyBridge( IActivityMonitor monitor, EngineConfiguration configuration, GenContext gen )
     {
+        _configuration = configuration;
         _engine = new StObjEngine( monitor,
                                    configuration,
                                    gen.Apps.Select( a => a.Group ).ToArray(),
@@ -27,10 +28,32 @@ sealed class LegacyBridge : IDisposable
     internal StObjEngine Engine => _engine;
 
     /// <summary>
+    /// Opens the configuration of the legacy engine: the actions of the <see cref="GenContext"/> that take it can add
+    /// their legacy aspect configurations.
+    /// </summary>
+    [ReaDI]
+    public LegacyEngineConfiguration StartConfiguration( GenContext gen ) => new LegacyEngineConfiguration( _configuration );
+
+    /// <summary>
+    /// Creates and configures the legacy aspects once every action that takes the <see cref="LegacyEngineConfiguration"/>
+    /// has been called.
+    /// </summary>
+    [ReaDI]
+    public LegacyAspects CreateAspects( IActivityMonitor monitor, GenContext gen, Closed<LegacyEngineConfiguration> configuration )
+    {
+        if( !_engine.Initialize() )
+        {
+            monitor.Error( "The legacy engine failed to create and configure its aspects." );
+        }
+        // On error, the action has failed and this product doesn't exist.
+        return new LegacyAspects();
+    }
+
+    /// <summary>
     /// Collects the types of all the Apps and runs the aspects (the database setup).
     /// </summary>
     [ReaDI]
-    public LegacyCollect Collect( IActivityMonitor monitor, GenContext gen )
+    public LegacyCollect Collect( IActivityMonitor monitor, GenContext gen, LegacyAspects aspects )
     {
         // Set before the collect: a failed collect is still terminated (see the OnError<GenContext> action).
         _collected = true;
