@@ -277,8 +277,7 @@ public sealed class ContributedAspect : IStObjEngineAspect
 [TestFixture]
 public class EngineHandlersTests
 {
-    [ConfigurationModel]
-    public sealed class SingletonModel
+    public sealed class SingletonModel : IConfigurationModel
     {
         [Compile]
         public string Name { get; init; } = "Default";
