@@ -37,11 +37,22 @@ public static partial class CKEngine
     /// types from it (see <see cref="GenContext.TryReadConfiguration{TModel}"/>, <see cref="AppGenContext.TryReadConfiguration{TModel}"/>).
     /// Null when there is none (a "CKSetup.xml", a test): the configurable types have their defaults.
     /// </param>
+    /// <param name="developmentSecrets">
+    /// The secrets of the development ("#Dev/Secrets.json", see <see cref="AppContextConfiguration.TryLoadDevSecrets"/>):
+    /// the build-time reading of a configurable real object resolves the secrets that are not burnt with them (see
+    /// <see cref="GenContext.TryReadBuildConfiguration{TModel}"/>). None by default.
+    /// </param>
+    /// <param name="isDeploymentBuild">
+    /// Whether the run is the build of a deployment (see <see cref="GenContext.IsDeploymentBuild"/>): it never reads a
+    /// secret that is not burnt.
+    /// </param>
     /// <returns>A <see cref="EngineResult"/> or null if this configuration is invalid.</returns>
     public static async Task<EngineResult?> RunAsync( this EngineConfiguration configuration,
                                                       IActivityMonitor monitor,
                                                       AssemblyCache.Result? assemblies = null,
-                                                      IConfiguration? appContextConfiguration = null )
+                                                      IConfiguration? appContextConfiguration = null,
+                                                      IReadOnlyDictionary<string, string>? developmentSecrets = null,
+                                                      bool isDeploymentBuild = false )
     {
         var typeGroups = BinPathTypeGroup.Run( monitor, configuration, assemblies );
         if( typeGroups == null )
@@ -51,7 +62,7 @@ public static partial class CKEngine
         var groups = typeGroups.Groups.Select( tG => new BinPathGroup( tG ) ).ToImmutableArray();
         bool success = typeGroups.Success
                        && CheckRequiredEngines( monitor, typeGroups.AssemblyCache )
-                       && await RunAsync( monitor, configuration, typeGroups.Groups, groups, appContextConfiguration ).ConfigureAwait( false );
+                       && await RunAsync( monitor, configuration, typeGroups.Groups, groups, appContextConfiguration, developmentSecrets, isDeploymentBuild ).ConfigureAwait( false );
         return new EngineResult( success ? RunStatus.Succeed : RunStatus.Failed, configuration, groups );
     }
 
@@ -59,11 +70,13 @@ public static partial class CKEngine
                                       EngineConfiguration configuration,
                                       IReadOnlyList<BinPathTypeGroup> typeGroups,
                                       ImmutableArray<BinPathGroup> groups,
-                                      IConfiguration? appContextConfiguration )
+                                      IConfiguration? appContextConfiguration,
+                                      IReadOnlyDictionary<string, string>? developmentSecrets,
+                                      bool isDeploymentBuild )
     {
         // One App context per group: the first group is the unified one. Each App finds its section in the configuration
         // of the AppContext.
-        var gen = new GenContext( typeGroups, appContextConfiguration );
+        var gen = new GenContext( typeGroups, appContextConfiguration, developmentSecrets, isDeploymentBuild );
         // Temporary use of the good old StObjEngine.
         using var bridge = new LegacyBridge( monitor, configuration, gen );
         for( int i = 0; i < groups.Length; i++ )
