@@ -197,7 +197,7 @@ public sealed class ConfigurationReaderAttribute : EngineAttribute
 }
 
 /// <summary>
-/// Reads the Compile view of the configuration of the singleton that it decorates.
+/// Reads the Compile view of the configuration of the configurable singleton that it decorates.
 /// </summary>
 [ReaDI]
 public sealed class ConfigurationReaderAttributeImpl : EngineAttributeImpl<ICachedType, ConfigurationReaderAttribute>
@@ -205,7 +205,7 @@ public sealed class ConfigurationReaderAttributeImpl : EngineAttributeImpl<ICach
     [ReaDI]
     public void Read( IActivityMonitor monitor, AppGenContext app )
     {
-        if( app.TryReadConfiguration<EngineHandlersTests.SingletonModel>( monitor, DecoratedItem, out var model ) )
+        if( app.TryReadConfiguration<EngineHandlersTests.ConfiguredSingleton>( monitor, out var model ) )
         {
             lock( TraceHandlerAttributeImpl.Calls ) TraceHandlerAttributeImpl.Calls.Add( $"Read {model?.Name} {app.Group.GroupName}" );
         }
@@ -277,17 +277,12 @@ public sealed class ContributedAspect : IStObjEngineAspect
 [TestFixture]
 public class EngineHandlersTests
 {
-    public sealed class SingletonModel : IConfigurationModel
+    [ConfigurableSingleton( "Configured" )]
+    [ConfigurationReader]
+    public sealed class ConfiguredSingleton : IConfigurableSingletonAutoService
     {
         [Compile]
         public string Name { get; init; } = "Default";
-    }
-
-    [ConfigurationSection( "Configured" )]
-    [ConfigurationReader]
-    public sealed class ConfiguredSingleton
-    {
-        public ConfiguredSingleton( SingletonModel configuration ) { }
     }
 
     [Test]
@@ -295,7 +290,7 @@ public class EngineHandlersTests
     {
         var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
         configuration.FirstBinPath.Types.Add( typeof( ConfiguredSingleton ) );
-        var appContext = ImmutableConfigurationSection.CreateFromJson( "ckonf", """{ "App": { "Singletons": { "Configured": { "Name": "From ckonf" } } } }""" );
+        var appContext = ImmutableConfigurationSection.CreateFromJson( "ckonf", """{ "App": { "Configured": { "Name": "From ckonf" } } }""" );
         (await CKEngine.RunAsync( configuration, TestHelper.Monitor, appContextConfiguration: appContext )).ShouldNotBeNull().Status.ShouldBe( RunStatus.Succeed );
         TraceHandlerAttributeImpl.Calls.ShouldBe( ["Read From ckonf First"] );
 

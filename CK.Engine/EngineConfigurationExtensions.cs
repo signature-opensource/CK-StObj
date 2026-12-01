@@ -34,13 +34,14 @@ public static partial class CKEngine
     /// <param name="appContextConfiguration">
     /// The configuration of the AppContext: the "ckonf.json" of its Builder as the Builder read it
     /// (<see cref="AppContextConfiguration.Configuration"/>). The handlers read the configuration of the configurable
-    /// types from it (see <see cref="GenContext.TryReadConfiguration{TModel}"/>, <see cref="AppGenContext.TryReadConfiguration{TModel}"/>).
+    /// real objects and singletons from it (see <see cref="GenContext.TryReadConfiguration{T}"/>,
+    /// <see cref="AppGenContext.TryReadConfiguration{T}"/>).
     /// Null when there is none (a "CKSetup.xml", a test): the configurable types have their defaults.
     /// </param>
     /// <param name="developmentSecrets">
     /// The secrets of the development ("#Dev/Secrets.json", see <see cref="AppContextConfiguration.TryLoadDevSecrets"/>):
     /// the build-time reading of a configurable real object resolves the secrets that are not burnt with them (see
-    /// <see cref="GenContext.TryReadBuildConfiguration{TModel}"/>). None by default.
+    /// <see cref="GenContext.TryReadBuildConfiguration{T}"/>). None by default.
     /// </param>
     /// <param name="isDeploymentBuild">
     /// Whether the run is the build of a deployment (see <see cref="GenContext.IsDeploymentBuild"/>): it never reads a
@@ -88,7 +89,7 @@ public static partial class CKEngine
             // The implementations of the engine attributes of the types of the Apps are handlers too.
             var readi = new ReaDIEngine( typeGroups[0].TypeCache,
                                          gen,
-                                         new object[] { bridge, new EngineCoreHandler(), new CoreHandler(), new PocoTypeSystemHandler(), new CKomposableMapGenerator(), new RealObjectStartValues() },
+                                         new object[] { bridge, new EngineCoreHandler(), new CoreHandler(), new PocoTypeSystemHandler(), new CKomposableMapGenerator(), new ConfigurableTypeStartValues() },
                                          gen.Apps.SelectMany( a => a.Group.ConfiguredTypes.AllTypes ) )
             {
                 // Its checks scan the handler classes only: always on for now.
