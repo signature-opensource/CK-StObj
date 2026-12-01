@@ -282,7 +282,7 @@ IReadOnlyList<IStObjServiceClassDescriptor> IStObjServiceMap.MappingList => _ser
         {
             // If there's no endpoint, we must only register the StObjMap (real objects and auto services) and we are done
             // (we have no mappings for endpoint container).
-            fScope.Append( "EndpointHelper.FillStObjMappingsNoEndpoint( reg.Monitor, this, reg.Services );" ).NewLine()
+            fScope.Append( "EndpointHelper.FillStObjMappingsNoEndpoint( reg.Monitor, this, reg.Services, EndpointHelper.TakeProvidedInstances( in reg ) );" ).NewLine()
                     .Append( "// Waiting for .Net 8: (reg.Services as Microsoft.Extensions.DependencyInjection.ServiceCollection)?.MakeReadOnly();" ).NewLine()
                     .Append( "return true;" );
             return;
@@ -291,7 +291,7 @@ IReadOnlyList<IStObjServiceClassDescriptor> IStObjServiceMap.MappingList => _ser
         // We specifically handle the IEnumerable multiple mappings in the endpoint container and eventually enables
         // the endpoints to configure their endpoint services.
         fScope.Append( """
-                    EndpointHelper.FillStObjMappingsWithEndpoints( reg.Monitor, this, reg.Services, mappings );
+                    EndpointHelper.FillStObjMappingsWithEndpoints( reg.Monitor, this, reg.Services, mappings, EndpointHelper.TakeProvidedInstances( in reg ) );
                     // Waiting for .Net 8: (reg.Services as Microsoft.Extensions.DependencyInjection.ServiceCollection)?.MakeReadOnly();
                     bool success = true;
                     foreach( var e in theEPTM._containers )

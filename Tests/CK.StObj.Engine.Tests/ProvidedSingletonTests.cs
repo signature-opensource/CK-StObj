@@ -17,8 +17,9 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests;
 
 /// <summary>
-/// Stands for the engine side of a configurable singleton: the generated code creates the instance of the decorated
-/// type, sets its start values from the section of the host's configuration and gives it to the container.
+/// Stands for the engine side of a configurable singleton (a singleton auto service that is its own configuration
+/// model): the generated code creates the instance of the decorated type, sets its start values from the section of the
+/// host's configuration and provides it to the registration of the auto services.
 /// </summary>
 [AttributeUsage( AttributeTargets.Class, Inherited = false )]
 public sealed class ProvidedSingletonAttribute : EngineAttribute
@@ -34,10 +35,11 @@ public sealed class ProvidedSingletonAttribute : EngineAttribute
 
 /// <summary>
 /// Emits, at the top of the generated <c>RealObjectConfigureServices</c> (before any real object configures its services
-/// and before the automatic DI registers its own), the creation of the instance by the generated description of its model
-/// (an <c>[UnsafeAccessor]</c> calls its constructor, public or not), the reading of its start values and its registration
-/// as an instance. The instance is the one of the most specialized type of the App (the only leaf class derived from the
-/// decorated one), registered for each class from this leaf up to the decorated one.
+/// and before the automatic DI registers its services), the creation of the instance by the generated description of its
+/// model, the reading of its start values and the call to the generated <c>EndpointHelper.ProvideInstance</c>: the
+/// automatic DI registers this instance for the class instead of letting the container create one. The instance is the
+/// one of the most specialized type of the App (the only leaf class derived from the decorated one): the automatic DI
+/// maps its base classes and its interfaces to it.
 /// </summary>
 [ReaDI]
 public sealed class ProvidedSingletonAttributeImpl : EngineAttributeImpl<ICachedType, ProvidedSingletonAttribute>
@@ -87,39 +89,31 @@ public sealed class ProvidedSingletonAttributeImpl : EngineAttributeImpl<ICached
                .Append( "    collector );" ).NewLine()
                // An error of the reading is an error of the configuration of the services (AddStObjMap fails).
                .Append( "collector.DumpLogs( register.Monitor );" ).NewLine()
-               .Append( "if( o == null ) return;" ).NewLine();
-        for( Type? t = type; t != null && decorated.IsAssignableFrom( t ); t = t.BaseType )
-        {
-            provide.Append( "register.Services.Add( new global::Microsoft.Extensions.DependencyInjection.ServiceDescriptor( typeof( " ).Append( t.ToGlobalTypeName() ).Append( " ), o ) );" ).NewLine();
-        }
+               .Append( "if( o == null ) return;" ).NewLine()
+               .Append( "EndpointHelper.ProvideInstance( in register, typeof( " ).Append( type.ToGlobalTypeName() ).Append( " ), o );" ).NewLine();
         configure.CreatePart( top: true ).Append( "ProvidedSingletons.Provide" ).Append( Attribute.Section ).Append( "( in register );" ).NewLine();
     }
 }
 
 /// <summary>
-/// The feasibility check of the configurable singletons: a dependency-free configuration object that the automatic DI
-/// doesn't create (a <see cref="SingletonServiceAttribute"/>, here through a marker interface) is created, configured
-/// and registered by the generated code of an engine handler, before anyone gets it: a singleton that depends on it
-/// receives it configured in its constructor, in the global container and in an endpoint container.
+/// The feasibility check of the configurable singletons: a singleton auto service that is its own configuration model
+/// (a dependency-free configuration object) is created and configured by the generated code of an engine handler, that
+/// provides its instance to the automatic DI before anyone gets it: a singleton that depends on it receives it
+/// configured in its constructor, in the global container and in an endpoint container.
 /// </summary>
 [TestFixture]
 public class ProvidedSingletonTests
 {
-    // Stands for the contract of a configurable singleton: its implementations (and their specializations) are
-    // singletons that the automatic DI doesn't create.
-    [SingletonService]
-    public interface ITestConfigurableSingleton : IConfigurationModel
+    // Stands for the contract of a configurable singleton: a singleton auto service that is its own configuration
+    // model. A definer: the interface itself is not a service (two configurable singletons don't share a mapping).
+    [CKTypeDefiner]
+    public interface ITestConfigurableSingleton : ISingletonAutoService, IConfigurationModel
     {
     }
 
     [ProvidedSingleton( "TestSettings" )]
     public sealed class Settings : ITestConfigurableSingleton
     {
-        // Nobody but the generated code creates it.
-        Settings()
-        {
-        }
-
         public string Name { get; init; } = "Default";
 
         public int Count { get; init; } = 1;
@@ -148,19 +142,11 @@ public class ProvidedSingletonTests
     [ProvidedSingleton( "TestBase" )]
     public class BaseSettings : ITestConfigurableSingleton
     {
-        protected BaseSettings()
-        {
-        }
-
         public string Name { get; init; } = "Base";
     }
 
     public sealed class SpecializedSettings : BaseSettings
     {
-        SpecializedSettings()
-        {
-        }
-
         public int Extra { get; init; } = 42;
     }
 
@@ -242,7 +228,8 @@ public class ProvidedSingletonTests
     public async Task a_specialized_provided_singleton_is_one_instance_of_its_most_specialized_type_Async()
     {
         var configuration = TestHelper.CreateDefaultEngineConfiguration();
-        configuration.FirstBinPath.Types.Add( typeof( BaseSettings ), typeof( SpecializedSettings ), typeof( BaseSettingsUser ) );
+        // With another configurable singleton in the same App: they share no mapping.
+        configuration.FirstBinPath.Types.Add( typeof( BaseSettings ), typeof( SpecializedSettings ), typeof( BaseSettingsUser ), typeof( Settings ) );
         var map = (await configuration.RunSuccessfullyAsync()).LoadMap();
         await using var services = map.CreateAutomaticServices( startupServices: Startup( new Dictionary<string, string?>
         {
@@ -254,6 +241,7 @@ public class ProvidedSingletonTests
         settings.Extra.ShouldBe( 7 );
         services.Services.GetRequiredService<BaseSettings>().ShouldBeSameAs( settings );
         services.Services.GetRequiredService<BaseSettingsUser>().Settings.ShouldBeSameAs( settings );
+        services.Services.GetRequiredService<Settings>().Name.ShouldBe( "Default" );
     }
 
     [Test]

@@ -227,7 +227,8 @@ static class EndpointSourceCodeGenerator
         """
         internal static void FillStObjMappingsNoEndpoint( IActivityMonitor monitor,
                                                             IStObjMap stObjMap,
-                                                            IServiceCollection global )
+                                                            IServiceCollection global,
+                                                            ProvidedInstances? provided )
         {
             // We have no real issues for real objects: we simply create singleton descriptors
             // with the true singleton instance and add them to the global container.
@@ -252,15 +253,16 @@ static class EndpointSourceCodeGenerator
                 {
                     if( (s.AutoServiceKind & AutoServiceKind.IsAmbientService) == 0 )
                     {
-                        AddGlobalServiceMapping( global, s, ServiceLifetime.Scoped );
+                        AddGlobalServiceMapping( global, s, ServiceLifetime.Scoped, provided );
                     }
                 }
                 else
                 {
                     if( s.ClassType == typeof( DIContainerHub ) ) continue;
-                    AddGlobalServiceMapping( global, s, ServiceLifetime.Singleton );
+                    AddGlobalServiceMapping( global, s, ServiceLifetime.Singleton, provided );
                 }
             }
+            CheckProvidedInstances( provided );
         }
         
         """;
@@ -287,9 +289,9 @@ static class EndpointSourceCodeGenerator
     // Always injected.
     const string _addGlobalServiceMapping =
         """
-        static void AddGlobalServiceMapping( IServiceCollection global, IStObjServiceClassDescriptor s, ServiceLifetime lt )
+        static void AddGlobalServiceMapping( IServiceCollection global, IStObjServiceClassDescriptor s, ServiceLifetime lt, ProvidedInstances? provided )
         {
-            var typeMapping = new ServiceDescriptor( s.ClassType, s.FinalType, lt );
+            var typeMapping = CreateTypeMapping( s, lt, provided );
             global.Add( typeMapping );
             // Same delegate used for all the mappings (if any). 
             Func<IServiceProvider, object>? shared = null;
@@ -305,6 +307,57 @@ static class EndpointSourceCodeGenerator
             }
         }
         
+        """;
+
+    // Always injected (in EndpointHelper). The instance of a singleton auto service can be provided by the generated code
+    // of an engine handler (a configurable singleton: it is created and configured before anyone gets it) instead of
+    // being created by the container: the handler calls ProvideInstance from RealObjectConfigureServices, the
+    // registration of the auto services takes the instance (the mapping of the class is the instance, its other
+    // mappings resolve the class as usual).
+    const string _providedInstances =
+        """
+        // The instances provided for this registration (in its StartupServices), by auto service class.
+        internal sealed class ProvidedInstances : Dictionary<Type,object>
+        {
+        }
+
+        // Provides the instance of a singleton auto service: classType is its class (the most specialized one).
+        // Must be called before the auto services are registered (from RealObjectConfigureServices).
+        internal static void ProvideInstance( in StObjContextRoot.ServiceRegister register, Type classType, object instance )
+        {
+            var provided = (ProvidedInstances?)register.StartupServices.GetService( typeof( ProvidedInstances ) );
+            if( provided == null ) register.StartupServices.Add( typeof( ProvidedInstances ), provided = new ProvidedInstances() );
+            provided.Add( classType, instance );
+        }
+
+        internal static ProvidedInstances? TakeProvidedInstances( in StObjContextRoot.ServiceRegister register )
+        {
+            return (ProvidedInstances?)register.StartupServices.GetService( typeof( ProvidedInstances ) );
+        }
+
+        // The mapping of the class of an auto service: its provided instance if any, otherwise the container creates it.
+        static ServiceDescriptor CreateTypeMapping( IStObjServiceClassDescriptor s, ServiceLifetime lt, ProvidedInstances? provided )
+        {
+            if( provided != null && provided.Remove( s.ClassType, out var instance ) )
+            {
+                if( lt != ServiceLifetime.Singleton )
+                {
+                    Throw.InvalidOperationException( $"An instance is provided for '{s.ClassType}' that is a scoped service: only the instance of a singleton auto service can be provided." );
+                }
+                return new ServiceDescriptor( s.ClassType, instance );
+            }
+            return new ServiceDescriptor( s.ClassType, s.FinalType, lt );
+        }
+
+        // A provided instance that no auto service took is an error (its type is not the class of an auto service).
+        static void CheckProvidedInstances( ProvidedInstances? provided )
+        {
+            if( provided != null && provided.Count > 0 )
+            {
+                Throw.InvalidOperationException( $"An instance is provided for '{provided.Keys.First()}' that is not the class of an auto service of this map (the most specialized class of a singleton auto service is expected)." );
+            }
+        }
+
         """;
 
     // Injected in EndpointHelper if there are endpoints.
@@ -325,7 +378,8 @@ static class EndpointSourceCodeGenerator
         internal static void FillStObjMappingsWithEndpoints( IActivityMonitor monitor,
                                                                 IStObjMap stObjMap,
                                                                 IServiceCollection global,
-                                                                Dictionary<Type, Mapping> mappings )
+                                                                Dictionary<Type, Mapping> mappings,
+                                                                ProvidedInstances? provided )
         {
             // We have no real issues for real objects: we simply create singleton descriptors
             // with the true singleton instance and add them to the global container and
@@ -372,12 +426,12 @@ static class EndpointSourceCodeGenerator
                     {
                         if( (s.AutoServiceKind & AutoServiceKind.IsAmbientService) == 0 )
                         {
-                            AddGlobalServiceMapping( global, s, ServiceLifetime.Scoped );
+                            AddGlobalServiceMapping( global, s, ServiceLifetime.Scoped, provided );
                         }
                     }
                     else
                     {
-                        AddServiceMapping( global, mappings, s, ServiceLifetime.Scoped );
+                        AddServiceMapping( global, mappings, s, ServiceLifetime.Scoped, provided );
                     }
                 }
                 else
@@ -385,14 +439,15 @@ static class EndpointSourceCodeGenerator
                     if( s.ClassType == typeof( DIContainerHub ) ) continue;
                     if( isContainerConfiguredService )
                     {
-                        AddGlobalServiceMapping( global, s, ServiceLifetime.Singleton );
+                        AddGlobalServiceMapping( global, s, ServiceLifetime.Singleton, provided );
                     }
                     else
                     {
-                        AddServiceMapping( global, mappings, s, ServiceLifetime.Singleton );
+                        AddServiceMapping( global, mappings, s, ServiceLifetime.Singleton, provided );
                     }
                 }
             }
+            CheckProvidedInstances( provided );
             // Locking the IsMultiple optimized to be singleton: this prevents
             // any multiple registration of the type with a scope lifetime.
             // If it happens (either by global configuration or by a endpoint configuration),
@@ -405,9 +460,10 @@ static class EndpointSourceCodeGenerator
             static void AddServiceMapping( IServiceCollection global,
                                             Dictionary<Type, Mapping> mappings,
                                             IStObjServiceClassDescriptor s,
-                                            ServiceLifetime lt )
+                                            ServiceLifetime lt,
+                                            ProvidedInstances? provided )
             {
-                var typeMapping = new ServiceDescriptor( s.ClassType, s.FinalType, lt );
+                var typeMapping = CreateTypeMapping( s, lt, provided );
                 global.Add( typeMapping );
 
                 Mapping m = new Mapping( true, typeMapping, null );
@@ -1101,6 +1157,7 @@ static class EndpointSourceCodeGenerator
              .Append( "static class EndpointHelper" )
              .OpenBlock()
                 .Append( _addGlobalServiceMapping )
+                .Append( _providedInstances )
                 .Append( _checkAndNormalizeAmbientServices )
                 .CreatePart( out var helperExtension )
              .CloseBlock()
