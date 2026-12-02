@@ -62,6 +62,13 @@ public class ConfigurableTypeStartValuesTests
         }
     }
 
+    // A configurable singleton that keeps a section of its configuration (an opaque value).
+    [ConfigurableSingleton( "TestLookup" )]
+    public sealed class LookupSettings : IConfigurableSingletonAutoService
+    {
+        public IConfiguration? Extra { get; init; }
+    }
+
     // The behavior is in what depends on the configuration object: a true initialization in its constructor.
     public sealed class Worker : ISingletonAutoService
     {
@@ -162,6 +169,23 @@ public class ConfigurableTypeStartValuesTests
         var worker = services.Services.GetRequiredService<Worker>();
         worker.Settings.ShouldBeSameAs( settings );
         worker.NameSeen.ShouldBe( "Configured", "Configured before the constructor of what depends on it." );
+    }
+
+    [Test]
+    public async Task the_section_of_a_configurable_type_is_read_below_the_root_of_the_host_configuration_Async()
+    {
+        // Its lookups reach the root: the "Defaults" above it, the other root keys.
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( LookupSettings ) );
+        var map = (await configuration.RunSuccessfullyAsync()).LoadMap();
+        await using var services = map.CreateAutomaticServices( startupServices: Startup( new Dictionary<string, string?>
+        {
+            ["TestLookup:Extra:A"] = "a",
+            ["Other"] = "at the root"
+        } ) );
+        var extra = services.Services.GetRequiredService<LookupSettings>().Extra.ShouldBeOfType<ImmutableConfigurationSection>();
+        extra.Path.ShouldBe( "TestLookup:Extra" );
+        extra.TryLookupValue( "Other" ).ShouldBe( "at the root" );
     }
 
     [Test]

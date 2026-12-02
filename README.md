@@ -22,7 +22,9 @@ plugins.
 
 A Real Object that is its own configuration model (an `IConfigurableRealObject`, `[ConfigurableRealObject( "X" )]`) is
 configured by its AppContext (its root key `"X"`): the generated code sets its properties from the host's configuration
-(the same root key `"X"`) when the services are configured, before any Real Object configures its services. A
+(the same root key `"X"`) when the services are configured, before any Real Object configures its services. Its
+section is read below the root of the host's configuration: its lookups reach the root (the `"Defaults"` above it, the
+other root keys). A
 configurable singleton (an `IConfigurableSingletonAutoService`, `[ConfigurableSingleton( "X" )]`) is configured by its
 App the same way: the generated code creates its instance, sets its properties and provides it to the registration of
 the auto services (the generated `EndpointHelper.ProvideInstance`), so that whoever depends on it receives it

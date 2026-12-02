@@ -72,8 +72,21 @@ sealed class ConfigurableTypeStartValues
             monitor.Error( $"The legacy engine generated no '{_configureServices}' for the {app}: the start values of its configurable real objects and singletons can't be applied." );
             return;
         }
+        // The root of the host's configuration seen as a section (an empty path): the section of each configurable type is
+        // read below it, so that its lookups reach the root (the "Defaults" above it, the other root keys).
+        legacy.RootType.CreateType( "sealed class ConfigurationRootSection_CK : global::Microsoft.Extensions.Configuration.IConfigurationSection" )
+              .Append( "readonly global::Microsoft.Extensions.Configuration.IConfiguration _root;" ).NewLine()
+              .Append( "public ConfigurationRootSection_CK( global::Microsoft.Extensions.Configuration.IConfiguration root ) => _root = root;" ).NewLine()
+              .Append( "public string Key => string.Empty;" ).NewLine()
+              .Append( "public string Path => string.Empty;" ).NewLine()
+              .Append( "public string? Value { get => null; set => throw new global::System.NotSupportedException(); }" ).NewLine()
+              .Append( "public string? this[string key] { get => _root[key]; set => throw new global::System.NotSupportedException(); }" ).NewLine()
+              .Append( "public global::System.Collections.Generic.IEnumerable<global::Microsoft.Extensions.Configuration.IConfigurationSection> GetChildren() => _root.GetChildren();" ).NewLine()
+              .Append( "public global::Microsoft.Extensions.Configuration.IConfigurationSection GetSection( string key ) => _root.GetSection( key );" ).NewLine()
+              .Append( "public global::Microsoft.Extensions.Primitives.IChangeToken GetReloadToken() => _root.GetReloadToken();" ).NewLine();
         var apply = legacy.RootType.CreateFunction( "void ApplyConfigurableTypeStartValues( in StObjContextRoot.ServiceRegister register )" );
         apply.Append( "var configuration = register.StartupServices.GetService( typeof( global::Microsoft.Extensions.Configuration.IConfiguration ) ) as global::Microsoft.Extensions.Configuration.IConfiguration;" ).NewLine()
+             .Append( "var root = configuration != null ? new global::CK.Core.ImmutableConfigurationSection( new ConfigurationRootSection_CK( configuration ) ) : null;" ).NewLine()
              .Append( "var collector = new global::CK.Core.UserMessageCollector( new global::CK.Core.CurrentCultureInfo( new global::CK.Core.TranslationService(), global::CK.Core.NormalizedCultureInfo.CodeDefault ) );" ).NewLine();
         foreach( var c in all )
         {
@@ -88,8 +101,8 @@ sealed class ConfigurableTypeStartValues
                 var instance = $"(({c.Type.ToGlobalTypeName()})_stObjs[{leaf.IndexOrdered}].FinalImplementation.Implementation)";
                 if( !models.TryGetDescriptionFor( monitor, c.Type, instance, out var description ) ) return;
                 // The instance exists: without configuration it keeps its initializers.
-                apply.Append( "if( configuration != null ) global::CK.Core.ConfigurationModelReader.TryRead( " ).Append( description ).Append( "," ).NewLine()
-                     .Append( "    new global::CK.Core.ImmutableConfigurationSection?[] { new global::CK.Core.ImmutableConfigurationSection( configuration.GetSection( " ).AppendSourceString( c.Name ).Append( " ) ) }," ).NewLine()
+                apply.Append( "if( root != null ) global::CK.Core.ConfigurationModelReader.TryRead( " ).Append( description ).Append( "," ).NewLine()
+                     .Append( "    new global::CK.Core.ImmutableConfigurationSection?[] { root.GetSection( " ).AppendSourceString( c.Name ).Append( " ) }," ).NewLine()
                      .Append( "    " ).AppendSourceString( c.Name ).Append( "," ).NewLine()
                      .Append( "    collector );" ).NewLine();
             }
@@ -100,7 +113,7 @@ sealed class ConfigurableTypeStartValues
                 // automatic DI registers it for its class, its base classes and its interfaces resolve to it.
                 apply.Append( "{" ).NewLine()
                      .Append( "    var o = global::CK.Core.ConfigurationModelReader.TryRead( " ).Append( description ).Append( "," ).NewLine()
-                     .Append( "        new global::CK.Core.ImmutableConfigurationSection?[] { configuration != null ? new global::CK.Core.ImmutableConfigurationSection( configuration.GetSection( " ).AppendSourceString( c.Name ).Append( " ) ) : null }," ).NewLine()
+                     .Append( "        new global::CK.Core.ImmutableConfigurationSection?[] { root?.GetSection( " ).AppendSourceString( c.Name ).Append( " ) }," ).NewLine()
                      .Append( "        " ).AppendSourceString( c.Name ).Append( "," ).NewLine()
                      .Append( "        collector );" ).NewLine()
                      .Append( "    if( o != null ) EndpointHelper.ProvideInstance( in register, typeof( " ).Append( c.Type.ToGlobalTypeName() ).Append( " ), o );" ).NewLine()
