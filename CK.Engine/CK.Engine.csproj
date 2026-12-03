@@ -4,13 +4,13 @@
     <LangVersion>11</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="CK.TypeSet" Version="36.0.2-0.uc.4.ci.117" />
+    <PackageReference Include="CK.TypeSet" Version="36.0.2-0.uc.4.ci.118" />
     <!-- The engine handlers: the run is a ReaDI run. -->
-    <PackageReference Include="CK.Engine.ReaDI" Version="36.0.2-0.uc.4.ci.117" />
+    <PackageReference Include="CK.Engine.ReaDI" Version="36.0.2-0.uc.4.ci.118" />
     <!-- The scopes of the run (GenContext, AppGenContext) and its core actions. -->
-    <PackageReference Include="CK.Engine.Core" Version="36.0.2-0.uc.4.ci.117" />
+    <PackageReference Include="CK.Engine.Core" Version="36.0.2-0.uc.4.ci.118" />
     <!-- The start values of the configurable real objects: their reading is generated. -->
-    <PackageReference Include="CK.ConfigurationModel.Engine" Version="0.0.0-0.uc.2.ci.68" />
+    <PackageReference Include="CK.ConfigurationModel.Engine" Version="0.0.0-0.uc.2.ci.69" />
   </ItemGroup>
   <!-- Hopefully temporary... -->
   <ItemGroup>
