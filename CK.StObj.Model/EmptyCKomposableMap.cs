@@ -25,6 +25,12 @@ public class EmptyCKomposableMap : IStObjMap, IStObjObjectMap, IStObjServiceMap
     public CompiledConfiguration CompiledConfiguration => CompiledConfiguration.Empty;
 
     /// <summary>
+    /// Does nothing.
+    /// </summary>
+    /// <param name="builder">The builder of the host.</param>
+    public void ConfigureHost( Microsoft.Extensions.Hosting.IHostApplicationBuilder builder ) { }
+
+    /// <summary>
     /// Gets an empty list of names.
     /// </summary>
     public IReadOnlyList<string> Names => ImmutableArray<string>.Empty;
