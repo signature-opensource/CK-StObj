@@ -112,6 +112,8 @@ public interface IStObjMap : ICKomposableMap
 
         public CompiledConfiguration CompiledConfiguration => CompiledConfiguration.Empty;
 
+        public string? EnvironmentName => null;
+
         public void ConfigureHost( Microsoft.Extensions.Hosting.IHostApplicationBuilder builder ) { }
 
         public IReadOnlyList<string> Names => ImmutableArray<string>.Empty;

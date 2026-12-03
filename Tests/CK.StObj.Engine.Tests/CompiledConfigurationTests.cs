@@ -40,6 +40,8 @@ public class CompiledConfigurationTests
         configuration.FirstBinPath.Types.Add( typeof( SomeObject ) );
         var map = (await configuration.RunSuccessfullyAsync()).LoadMap();
         map.CompiledConfiguration.ShouldBeSameAs( CompiledConfiguration.Empty );
+        // Without an environment, the host keeps its default one.
+        map.EnvironmentName.ShouldBeNull();
         // Without calls, the host configuration does nothing.
         map.ConfigureHost( Microsoft.Extensions.Hosting.Host.CreateEmptyApplicationBuilder( new() ) );
     }

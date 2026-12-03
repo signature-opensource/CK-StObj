@@ -149,7 +149,8 @@ public sealed class ConfigureHostAttribute : EngineAttribute
 }
 
 /// <summary>
-/// Adds two calls to the generated host configuration (the first one twice: it is called once).
+/// Adds two calls to the generated host configuration (the first one twice: it is called once) and sets the environment
+/// of the host (twice: the same environment can be set again, not another one).
 /// </summary>
 [ReaDI]
 public sealed class ConfigureHostAttributeImpl : EngineAttributeImpl<ICachedType, ConfigureHostAttribute>
@@ -160,6 +161,13 @@ public sealed class ConfigureHostAttributeImpl : EngineAttributeImpl<ICachedType
         host.AddCall( monitor, typeof( HostCalls ), nameof( HostCalls.First ) ).ShouldBeTrue();
         host.AddCall( monitor, typeof( HostCalls ), nameof( HostCalls.Second ) ).ShouldBeTrue();
         host.AddCall( monitor, typeof( HostCalls ), nameof( HostCalls.First ) ).ShouldBeTrue();
+        host.SetEnvironmentName( monitor, "Staging" ).ShouldBeTrue();
+        host.SetEnvironmentName( monitor, "Staging" ).ShouldBeTrue();
+        using( monitor.CollectTexts( out var logs ) )
+        {
+            host.SetEnvironmentName( monitor, "Production" ).ShouldBeFalse();
+            logs.ShouldContain( "The environment of the host is already 'Staging': it can't be 'Production'." );
+        }
     }
 }
 
@@ -381,7 +389,7 @@ public class EngineHandlersTests
     public sealed class WithConfigureHost : IRealObject { }
 
     [Test]
-    public async Task a_handler_adds_calls_to_the_generated_host_configuration_Async()
+    public async Task a_handler_adds_calls_and_the_environment_to_the_generated_host_configuration_Async()
     {
         var configuration = TestHelper.CreateDefaultEngineConfiguration();
         configuration.FirstBinPath.Types.Add( typeof( WithConfigureHost ) );
@@ -390,6 +398,7 @@ public class EngineHandlersTests
         var builder = Microsoft.Extensions.Hosting.Host.CreateEmptyApplicationBuilder( new() { ApplicationName = "Test" } );
         map.ConfigureHost( builder );
         HostCalls.Calls.ShouldBe( ["First Test", "Second"] );
+        map.EnvironmentName.ShouldBe( "Staging" );
     }
 
     [SetUp]

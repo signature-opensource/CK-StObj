@@ -55,8 +55,8 @@ sealed class CKomposableMapGenerator
 
     /// <summary>
     /// The <see cref="ICKomposableMap.ConfigureHost"/>: the calls that the handlers added (see
-    /// <see cref="HostConfigurationBuilder"/>), in their order. It closes the builder: it is called once every handler that
-    /// takes it has been called.
+    /// <see cref="HostConfigurationBuilder"/>), in their order, and the <see cref="ICKomposableMap.EnvironmentName"/>. It
+    /// closes the builder: it is called once every handler that takes it has been called.
     /// </summary>
     [ReaDI]
     public void GenerateHostConfiguration( IActivityMonitor monitor, AppGenContext app, LegacyAppCode legacy, Closed<HostConfigurationBuilder> host )
@@ -64,6 +64,11 @@ sealed class CKomposableMapGenerator
         // The purely unified group is not an App: it has no map.
         if( app.IsUnifiedPure ) return;
         var root = legacy.RootType;
+        var environmentName = host.Value.EnvironmentName;
+        root.NewLine()
+            .Append( "public string EnvironmentName => " );
+        if( environmentName == null ) root.Append( "null;" );
+        else root.AppendSourceString( environmentName ).Append( ";" );
         root.NewLine()
             .Append( "public void ConfigureHost( global::Microsoft.Extensions.Hosting.IHostApplicationBuilder builder )" ).NewLine()
             .Append( "{" ).NewLine();
@@ -75,6 +80,10 @@ sealed class CKomposableMapGenerator
         if( host.Value.Calls.Count > 0 )
         {
             monitor.Info( $"Host configuration: '{host.Value.Calls.Select( m => $"{m.DeclaringType!.ToCSharpName()}.{m.Name}" ).Concatenate( "', '" )}'." );
+        }
+        if( environmentName != null )
+        {
+            monitor.Info( $"The environment of the host is '{environmentName}'." );
         }
     }
 }

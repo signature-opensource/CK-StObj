@@ -25,6 +25,11 @@ public class EmptyCKomposableMap : IStObjMap, IStObjObjectMap, IStObjServiceMap
     public CompiledConfiguration CompiledConfiguration => CompiledConfiguration.Empty;
 
     /// <summary>
+    /// Gets null: the host keeps its default environment.
+    /// </summary>
+    public string? EnvironmentName => null;
+
+    /// <summary>
     /// Does nothing.
     /// </summary>
     /// <param name="builder">The builder of the host.</param>
