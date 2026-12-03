@@ -69,6 +69,8 @@ sealed class GeneratedRootContext : IStObjMap, IStObjObjectMap, IStObjServiceMap
 
     public CompiledConfiguration CompiledConfiguration => CompiledConfiguration.Empty;
 
+    public void ConfigureHost( Microsoft.Extensions.Hosting.IHostApplicationBuilder builder ) { }
+
     public IReadOnlyList<string> Names => throw new NotImplementedException();
 
     public IReadOnlyCollection<VFeature> Features => throw new NotImplementedException();
