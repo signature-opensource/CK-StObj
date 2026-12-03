@@ -178,6 +178,9 @@ sealed partial class StObjObjectEngineMap : IStObjEngineMap, IStObjObjectEngineM
     CompiledConfiguration ICKomposableMap.CompiledConfiguration
         => throw new NotSupportedException( "The CompiledConfiguration is generated: at build time, the burnt values are the CompiledValues and the CompiledLocks of the BinPathConfiguration." );
 
+    string? ICKomposableMap.EnvironmentName
+        => throw new NotSupportedException( "The EnvironmentName is generated: it is not supported at build time." );
+
     void ICKomposableMap.ConfigureHost( Microsoft.Extensions.Hosting.IHostApplicationBuilder builder )
         => throw new NotSupportedException( "ConfigureHost is generated: it is not supported at build time." );
 
