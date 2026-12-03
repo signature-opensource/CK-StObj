@@ -150,7 +150,7 @@ public sealed class ConfigureHostAttribute : EngineAttribute
 
 /// <summary>
 /// Adds two calls to the generated host configuration (the first one twice: it is called once) and sets the environment
-/// of the host (twice: the same environment can be set again, not another one).
+/// of the host (twice: the same environment can be set again; another one would be an error that fails the run).
 /// </summary>
 [ReaDI]
 public sealed class ConfigureHostAttributeImpl : EngineAttributeImpl<ICachedType, ConfigureHostAttribute>
@@ -163,11 +163,6 @@ public sealed class ConfigureHostAttributeImpl : EngineAttributeImpl<ICachedType
         host.AddCall( monitor, typeof( HostCalls ), nameof( HostCalls.First ) ).ShouldBeTrue();
         host.SetEnvironmentName( monitor, "Staging" ).ShouldBeTrue();
         host.SetEnvironmentName( monitor, "Staging" ).ShouldBeTrue();
-        using( monitor.CollectTexts( out var logs ) )
-        {
-            host.SetEnvironmentName( monitor, "Production" ).ShouldBeFalse();
-            logs.ShouldContain( "The environment of the host is already 'Staging': it can't be 'Production'." );
-        }
     }
 }
 
