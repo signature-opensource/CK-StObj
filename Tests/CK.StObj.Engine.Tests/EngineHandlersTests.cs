@@ -140,6 +140,39 @@ public sealed class BurnValueAttributeImpl : EngineAttributeImpl<ICachedType, Bu
 }
 
 [AttributeUsage( AttributeTargets.Class )]
+public sealed class ConfigureHostAttribute : EngineAttribute
+{
+    public ConfigureHostAttribute()
+        : base( "CK.StObj.Engine.Tests.ConfigureHostAttributeImpl, CK.StObj.Engine.Tests" )
+    {
+    }
+}
+
+/// <summary>
+/// Adds two calls to the generated host configuration (the first one twice: it is called once).
+/// </summary>
+[ReaDI]
+public sealed class ConfigureHostAttributeImpl : EngineAttributeImpl<ICachedType, ConfigureHostAttribute>
+{
+    [ReaDI]
+    public void Configure( IActivityMonitor monitor, AppGenContext app, HostConfigurationBuilder host )
+    {
+        host.AddCall( monitor, typeof( HostCalls ), nameof( HostCalls.First ) ).ShouldBeTrue();
+        host.AddCall( monitor, typeof( HostCalls ), nameof( HostCalls.Second ) ).ShouldBeTrue();
+        host.AddCall( monitor, typeof( HostCalls ), nameof( HostCalls.First ) ).ShouldBeTrue();
+    }
+}
+
+public static class HostCalls
+{
+    public static readonly List<string> Calls = new();
+
+    public static void First( Microsoft.Extensions.Hosting.IHostApplicationBuilder builder ) => Calls.Add( $"First {builder.Environment.ApplicationName}" );
+
+    public static void Second( Microsoft.Extensions.Hosting.IHostApplicationBuilder builder ) => Calls.Add( "Second" );
+}
+
+[AttributeUsage( AttributeTargets.Class )]
 public sealed class PocoRegistrarAttribute : EngineAttribute
 {
     public PocoRegistrarAttribute()
@@ -342,6 +375,21 @@ public class EngineHandlersTests
         BurnValueAttributeImpl.GeneratedCode = null;
         await configuration.RunSuccessfullyAsync();
         BurnValueAttributeImpl.GeneratedCode.ShouldNotBeNull().ShouldContain( "new( @\"Test:Burnt\", @\"42\" )," );
+    }
+
+    [ConfigureHost]
+    public sealed class WithConfigureHost : IRealObject { }
+
+    [Test]
+    public async Task a_handler_adds_calls_to_the_generated_host_configuration_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( WithConfigureHost ) );
+        ICKomposableMap map = (await configuration.RunSuccessfullyAsync()).LoadMap();
+        HostCalls.Calls.Clear();
+        var builder = Microsoft.Extensions.Hosting.Host.CreateEmptyApplicationBuilder( new() { ApplicationName = "Test" } );
+        map.ConfigureHost( builder );
+        HostCalls.Calls.ShouldBe( ["First Test", "Second"] );
     }
 
     [SetUp]

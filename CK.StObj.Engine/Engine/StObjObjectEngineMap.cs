@@ -178,6 +178,9 @@ sealed partial class StObjObjectEngineMap : IStObjEngineMap, IStObjObjectEngineM
     CompiledConfiguration ICKomposableMap.CompiledConfiguration
         => throw new NotSupportedException( "The CompiledConfiguration is generated: at build time, the burnt values are the CompiledValues and the CompiledLocks of the BinPathConfiguration." );
 
+    void ICKomposableMap.ConfigureHost( Microsoft.Extensions.Hosting.IHostApplicationBuilder builder )
+        => throw new NotSupportedException( "ConfigureHost is generated: it is not supported at build time." );
+
     /// <summary>
     /// Dynamically projects <see cref="CKTypeCollectorResult.Assemblies"/> to their <see cref="VFeature"/>
     /// (ordered by <see cref="VFeature.Name"/> since by design there cannot be multiple versions by feature).

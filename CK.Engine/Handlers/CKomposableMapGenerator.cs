@@ -52,4 +52,29 @@ sealed class CKomposableMapGenerator
             monitor.Info( $"{configuration.Values.Count} configuration value(s) burnt: '{configuration.Values.Keys.Order( StringComparer.OrdinalIgnoreCase ).Concatenate( "', '" )}'." );
         }
     }
+
+    /// <summary>
+    /// The <see cref="ICKomposableMap.ConfigureHost"/>: the calls that the handlers added (see
+    /// <see cref="HostConfigurationBuilder"/>), in their order. It closes the builder: it is called once every handler that
+    /// takes it has been called.
+    /// </summary>
+    [ReaDI]
+    public void GenerateHostConfiguration( IActivityMonitor monitor, AppGenContext app, LegacyAppCode legacy, Closed<HostConfigurationBuilder> host )
+    {
+        // The purely unified group is not an App: it has no map.
+        if( app.IsUnifiedPure ) return;
+        var root = legacy.RootType;
+        root.NewLine()
+            .Append( "public void ConfigureHost( global::Microsoft.Extensions.Hosting.IHostApplicationBuilder builder )" ).NewLine()
+            .Append( "{" ).NewLine();
+        foreach( var m in host.Value.Calls )
+        {
+            root.Append( m.DeclaringType!.ToGlobalTypeName() ).Append( "." ).Append( m.Name ).Append( "( builder );" ).NewLine();
+        }
+        root.Append( "}" ).NewLine();
+        if( host.Value.Calls.Count > 0 )
+        {
+            monitor.Info( $"Host configuration: '{host.Value.Calls.Select( m => $"{m.DeclaringType!.ToCSharpName()}.{m.Name}" ).Concatenate( "', '" )}'." );
+        }
+    }
 }

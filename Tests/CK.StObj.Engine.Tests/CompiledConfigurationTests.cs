@@ -40,5 +40,7 @@ public class CompiledConfigurationTests
         configuration.FirstBinPath.Types.Add( typeof( SomeObject ) );
         var map = (await configuration.RunSuccessfullyAsync()).LoadMap();
         map.CompiledConfiguration.ShouldBeSameAs( CompiledConfiguration.Empty );
+        // Without calls, the host configuration does nothing.
+        map.ConfigureHost( Microsoft.Extensions.Hosting.Host.CreateEmptyApplicationBuilder( new() ) );
     }
 }
