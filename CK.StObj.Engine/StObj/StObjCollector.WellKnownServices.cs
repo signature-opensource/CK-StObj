@@ -56,7 +56,8 @@ partial class StObjCollector
         // IDataProtectionProvider is a singleton.
         SetAutoServiceKind( monitor, "Microsoft.AspNetCore.DataProtection.IDataProtectionProvider, Microsoft.AspNetCore.DataProtection.Abstractions", ConfigurableAutoServiceKind.IsSingleton, isOptional: true );
 
-        // The CK.AspNet.ScopedHttpContext is only available in the Global DI.
-        SetAutoServiceKind( monitor, "CK.AspNet.ScopedHttpContext, CK.AspNet", ConfigurableAutoServiceKind.IsContainerConfiguredService | ConfigurableAutoServiceKind.IsScoped, isOptional: true );
+        // No CK type here: its kind is declared on it (the CK.AspNet.ScopedHttpContext is a [ScopedContainerConfiguredService]).
+        // A type name resolves against the assemblies of the process, not those of the BinPath: a container configured
+        // service registered by its name leaks into the BinPaths that don't have it (their generated code cannot compile).
     }
 }
