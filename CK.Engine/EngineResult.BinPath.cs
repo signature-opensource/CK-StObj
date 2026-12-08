@@ -56,6 +56,19 @@ public sealed partial class EngineResult
             }
         }
 
+        /// <summary>
+        /// Gets the description of the App: what the engines computed, for the tools (see <see cref="AppDescription"/>).
+        /// The App builder writes it in the "architecture.json" and the "architecture.md" of the host.
+        /// </summary>
+        public AppDescription Description
+        {
+            get
+            {
+                Throw.CheckState( Owner.Status is not RunStatus.Failed );
+                return _group.Description;
+            }
+        }
+
         public IStObjMap LoadMap( IActivityMonitor monitor )
         {
             Throw.CheckState( Owner.Status is not RunStatus.Failed );

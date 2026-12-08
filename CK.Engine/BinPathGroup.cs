@@ -12,6 +12,8 @@ public sealed class BinPathGroup
     readonly BinPathTypeGroup _typeGroup;
     // Temporary.
     internal IRunningBinPathGroup? _runningGroup;
+    // Set by the CoreHandler once the description is closed.
+    internal AppDescription? _description;
 
     internal BinPathGroup( BinPathTypeGroup typeGroup )
     {
@@ -39,6 +41,18 @@ public sealed class BinPathGroup
         {
             Throw.CheckState( "Empty object pattern not implementedt yet.", _runningGroup?.EngineMap != null );
             return _runningGroup.EngineMap;
+        }
+    }
+
+    /// <summary>
+    /// Gets the description of the App: what the engines computed, for the tools (see <see cref="AppDescription"/>).
+    /// </summary>
+    public AppDescription Description
+    {
+        get
+        {
+            Throw.CheckState( "The run failed before the description of the App was closed.", _description != null );
+            return _description;
         }
     }
 

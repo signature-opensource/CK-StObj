@@ -232,6 +232,27 @@ public sealed class LegacyServiceContributorAttribute : EngineAttribute
     }
 }
 
+public sealed class DescriptionContributorAttribute : EngineAttribute
+{
+    public DescriptionContributorAttribute()
+        : base( "CK.StObj.Engine.Tests.DescriptionContributorAttributeImpl, CK.StObj.Engine.Tests" )
+    {
+    }
+}
+
+/// <summary>
+/// Adds a section to the description of the App.
+/// </summary>
+[ReaDI]
+public sealed class DescriptionContributorAttributeImpl : EngineAttributeImpl<ICachedType, DescriptionContributorAttribute>
+{
+    [ReaDI]
+    public void Describe( IActivityMonitor monitor, AppGenContext app, AppDescription description )
+    {
+        description.Add( monitor, "Test", new System.Text.Json.Nodes.JsonObject { ["Type"] = DecoratedItem.Type.Name }, "The test", "Described." );
+    }
+}
+
 public sealed class ContributedLegacyService
 {
     public ContributedLegacyService( string finalClassName ) => FinalClassName = finalClassName;
@@ -534,6 +555,21 @@ public class EngineHandlersTests
         configuration.FirstBinPath.Types.Add( typeof( WithLegacyServiceContributor ) );
         await configuration.RunSuccessfullyAsync();
         TraceHandlerAttributeImpl.Calls.ShouldBe( ["Contribute First", "Read WithLegacyServiceContributor First"] );
+    }
+
+    [DescriptionContributor]
+    public sealed class Described : IRealObject { }
+
+    [Test]
+    public async Task the_description_of_an_App_is_kept_in_the_engine_result_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
+        configuration.FirstBinPath.Types.Add( typeof( Described ) );
+        var result = await configuration.RunSuccessfullyAsync();
+        var section = result.FirstBinPath.Description.Sections.ShouldHaveSingleItem();
+        section.Name.ShouldBe( "Test" );
+        section.Content["Type"]!.GetValue<string>().ShouldBe( "Described" );
+        section.Markdown.ShouldBe( "Described." );
     }
 
     [Test]

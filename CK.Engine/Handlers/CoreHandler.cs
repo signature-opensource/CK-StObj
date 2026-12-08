@@ -16,6 +16,23 @@ namespace CK.Setup;
 [ReaDI]
 sealed class CoreHandler
 {
+    readonly ImmutableArray<BinPathGroup> _groups;
+
+    internal CoreHandler( ImmutableArray<BinPathGroup> groups )
+    {
+        _groups = groups;
+    }
+
+    /// <summary>
+    /// Keeps the description of an App once every contributor is done: <see cref="EngineResult.BinPath.Description"/>
+    /// gives it after the run (the App builder writes it).
+    /// </summary>
+    [ReaDI]
+    public void KeepDescription( GenContext gen, AppGenContext app, Closed<AppDescription> description )
+    {
+        _groups[gen.Apps.IndexOf( app )]._description = description.Value;
+    }
+
     /// <summary>
     /// Signs, saves (the <c>G0.cs</c>) and compiles (or parses) the source code of an App, according to
     /// the <see cref="IRunningBinPathGroup.SaveSource"/> and <see cref="IRunningBinPathGroup.CompileOption"/>.

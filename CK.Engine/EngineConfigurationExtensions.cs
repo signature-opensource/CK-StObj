@@ -89,7 +89,7 @@ public static partial class CKEngine
             // The implementations of the engine attributes of the types of the Apps are handlers too.
             var readi = new ReaDIEngine( typeGroups[0].TypeCache,
                                          gen,
-                                         new object[] { bridge, new EngineCoreHandler(), new CoreHandler(), new PocoTypeSystemHandler(), new CKomposableMapGenerator(), new ConfigurableTypeStartValues() },
+                                         new object[] { bridge, new EngineCoreHandler(), new CoreHandler( groups ), new PocoTypeSystemHandler(), new CKomposableMapGenerator(), new ConfigurableTypeStartValues() },
                                          gen.Apps.SelectMany( a => a.Group.ConfiguredTypes.AllTypes ) )
             {
                 // Its checks scan the handler classes only: always on for now.
