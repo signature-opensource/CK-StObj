@@ -224,6 +224,46 @@ public sealed class PocoReaderAttributeImpl : EngineAttributeImpl<ICachedType, P
 }
 
 [AttributeUsage( AttributeTargets.Class )]
+public sealed class LegacyServiceContributorAttribute : EngineAttribute
+{
+    public LegacyServiceContributorAttribute()
+        : base( "CK.StObj.Engine.Tests.LegacyServiceContributorAttributeImpl, CK.StObj.Engine.Tests" )
+    {
+    }
+}
+
+public sealed class ContributedLegacyService
+{
+    public ContributedLegacyService( string finalClassName ) => FinalClassName = finalClassName;
+
+    public string FinalClassName { get; }
+}
+
+/// <summary>
+/// Reads the legacy map of the App and gives a service to the legacy code generation; reads it back once the code is
+/// generated.
+/// </summary>
+[ReaDI]
+public sealed class LegacyServiceContributorAttributeImpl : EngineAttributeImpl<ICachedType, LegacyServiceContributorAttribute>
+{
+    [ReaDI]
+    public void Contribute( AppGenContext app, LegacyEngineMap map, LegacyServices services )
+    {
+        var final = map.EngineMap.ToLeaf( typeof( EngineHandlersTests.WithLegacyServiceContributor ) ).ShouldNotBeNull();
+        final.ClassType.ShouldBe( typeof( EngineHandlersTests.WithLegacyServiceContributor ) );
+        services.Add( new ContributedLegacyService( final.ClassType.Name ) );
+        lock( TraceHandlerAttributeImpl.Calls ) TraceHandlerAttributeImpl.Calls.Add( $"Contribute {app.Group.GroupName}" );
+    }
+
+    [ReaDI]
+    public void Read( AppGenContext app, LegacyAppCode legacy )
+    {
+        var s = legacy.Services.GetService( typeof( ContributedLegacyService ) ).ShouldBeOfType<ContributedLegacyService>();
+        lock( TraceHandlerAttributeImpl.Calls ) TraceHandlerAttributeImpl.Calls.Add( $"Read {s.FinalClassName} {app.Group.GroupName}" );
+    }
+}
+
+[AttributeUsage( AttributeTargets.Class )]
 public sealed class ConfigurationReaderAttribute : EngineAttribute
 {
     public ConfigurationReaderAttribute()
@@ -482,6 +522,18 @@ public class EngineHandlersTests
         configuration.Aspects.ShouldBeEmpty();
         await configuration.RunSuccessfullyAsync();
         TraceHandlerAttributeImpl.Calls.ShouldBe( ["AddAspect", "Configure", "RunPreCode", "RunPostCode", "Terminate"] );
+    }
+
+    [LegacyServiceContributor]
+    public sealed class WithLegacyServiceContributor : IRealObject { }
+
+    [Test]
+    public async Task a_handler_reads_the_legacy_map_and_gives_a_service_to_the_legacy_code_generation_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration( generateSourceFiles: false, CompileOption.None );
+        configuration.FirstBinPath.Types.Add( typeof( WithLegacyServiceContributor ) );
+        await configuration.RunSuccessfullyAsync();
+        TraceHandlerAttributeImpl.Calls.ShouldBe( ["Contribute First", "Read WithLegacyServiceContributor First"] );
     }
 
     [Test]

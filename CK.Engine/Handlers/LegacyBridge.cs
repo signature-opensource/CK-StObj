@@ -83,14 +83,44 @@ sealed class LegacyBridge : IDisposable
     }
 
     /// <summary>
-    /// Generates the code of the legacy engine in the App's workspace (the <c>CK.StObj.GeneratedRootContext</c> among others).
-    /// The locked Poco type system is available to the legacy code generators in the service container of the App.
+    /// Returns the legacy map of the App and the stubs of its Poco families (temporary, see <see cref="LegacyEngineMap"/>).
     /// </summary>
     [ReaDI]
-    public LegacyAppCode? GenerateCode( IActivityMonitor monitor, AppGenContext app, GenContext gen, LegacyCollect collected, IPocoTypeSystem pocoTypeSystem )
+    public LegacyEngineMap? GetEngineMap( IActivityMonitor monitor, AppGenContext app, GenContext gen, LegacyCollect collected )
     {
         int groupIndex = gen.Apps.IndexOf( app );
-        _engine.GetServices( groupIndex ).Add<IPocoTypeSystem>( pocoTypeSystem );
+        if( _engine.Groups[groupIndex].EngineMap is not IStObjEngineMap map
+            || _engine.GetServices( groupIndex ).GetService( typeof( PocoStubs ) ) is not PocoStubs stubs )
+        {
+            monitor.Error( $"The legacy engine has no map for the {app}." );
+            return null;
+        }
+        return new LegacyEngineMap( map, stubs );
+    }
+
+    /// <summary>
+    /// Creates the services of the legacy code generation of the App: the actions that take it add theirs, then
+    /// <see cref="GenerateCode"/> closes it.
+    /// </summary>
+    [ReaDI]
+    public LegacyServices CreateServices( AppGenContext app ) => new LegacyServices();
+
+    /// <summary>
+    /// The locked Poco type system is available to the legacy code generators of the App.
+    /// </summary>
+    [ReaDI]
+    public void AddPocoTypeSystem( AppGenContext app, IPocoTypeSystem pocoTypeSystem, LegacyServices services ) => services.Add( pocoTypeSystem );
+
+    /// <summary>
+    /// Generates the code of the legacy engine in the App's workspace (the <c>CK.StObj.GeneratedRootContext</c> among others).
+    /// The <see cref="LegacyServices"/> of the App (the locked Poco type system among others) are available to the legacy
+    /// code generators in the service container of the App.
+    /// </summary>
+    [ReaDI]
+    public LegacyAppCode? GenerateCode( IActivityMonitor monitor, AppGenContext app, GenContext gen, LegacyCollect collected, Closed<LegacyServices> services )
+    {
+        int groupIndex = gen.Apps.IndexOf( app );
+        services.Value.AddTo( _engine.GetServices( groupIndex ) );
         if( !_engine.GenerateCode( groupIndex ) )
         {
             monitor.Error( $"The legacy engine failed to generate the code of the {app}." );
