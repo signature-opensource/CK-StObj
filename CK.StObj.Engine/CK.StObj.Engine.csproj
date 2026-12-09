@@ -5,8 +5,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\CK.StObj.Runtime\CK.StObj.Runtime.csproj" />
-    <PackageReference Include="CK.CodeGen.Roslyn" Version="18.0.0-0.uc.4" />
-    <PackageReference Include="CK.Core" Version="27.0.0-0.uc.2" />
+    <PackageReference Include="CK.CodeGen.Roslyn" Version="18.0.0--ci.11" />
+    <PackageReference Include="CK.Core" Version="27.0.0--ci.7" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Properties\" />
