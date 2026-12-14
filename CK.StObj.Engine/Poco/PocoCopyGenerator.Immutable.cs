@@ -315,10 +315,10 @@ sealed partial class PocoCopyGenerator
                 b.Append( t.ToCSharpName() );
                 return;
             }
-            var args = t.GetGenericArguments();
-            if( t.FullName?.StartsWith( "System.ValueTuple`", StringComparison.Ordinal ) is true )
+            if( IsValueTuple( t ) )
             {
-                // shortcut: a tuple of more than 7 elements (nested TRest) is not supported.
+                // A long tuple nests its elements after the 7th in TRest: the names are the ones of the flattened tuple.
+                var args = TupleElements( t );
                 int first = idx;
                 idx += args.Length;
                 b.Append( '(' );
@@ -332,13 +332,22 @@ sealed partial class PocoCopyGenerator
                 return;
             }
             var def = t.GetGenericTypeDefinition().ToCSharpName( withNamespace: true, typeDeclaration: false );
+            var gArgs = t.GetGenericArguments();
             b.Append( def, 0, def.IndexOf( '<' ) ).Append( '<' );
-            for( int i = 0; i < args.Length; ++i )
+            for( int i = 0; i < gArgs.Length; ++i )
             {
                 if( i > 0 ) b.Append( ", " );
-                AppendTypeName( b, args[i], names, ref idx );
+                AppendTypeName( b, gArgs[i], names, ref idx );
             }
             b.Append( '>' );
+        }
+
+        static bool IsValueTuple( Type t ) => t.IsGenericType && t.FullName?.StartsWith( "System.ValueTuple`", StringComparison.Ordinal ) is true;
+
+        static Type[] TupleElements( Type t )
+        {
+            var a = t.GetGenericArguments();
+            return a.Length == 8 ? a.Take( 7 ).Concat( TupleElements( a[7] ) ).ToArray() : a;
         }
     }
 }
