@@ -41,7 +41,7 @@ public partial class ImmutablePocoTests
         withRo.ToString().ShouldBe( withMutable.ToString() );
 
         // Readers are unchanged: they give back a mutable Poco, that the caller turns read-only.
-        var back = d.Find<IThing>()!.ReadJson( i.ToString() )!.ToImmutable();
+        var back = d.Find<IThing>()!.ReadJson( i.ToString()! )!.ToImmutable();
         back.Name.ShouldBe( "N" );
         back.Values.ShouldBe( [1] );
     }

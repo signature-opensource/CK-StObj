@@ -333,4 +333,76 @@ public partial class PocoImmutableTests
         d.Find( typeof( IImmutableBasic ) ).ShouldBeSameAs( f );
         d.Find( d.Create<IBasicMore>().ToImmutable().GetType() ).ShouldBeSameAs( f );
     }
+
+    [Test]
+    public async Task the_BigOne_round_trips_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( PocoCloneAndCreateTests.IItem ), typeof( PocoCloneAndCreateTests.IBigOne ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+
+        var o = d.Create<PocoCloneAndCreateTests.IBigOne>( b =>
+        {
+            b.Power = 42;
+            b.Text = "Text";
+            b.Array = [1, 2, 3];
+            b.Items.Add( d.Create<PocoCloneAndCreateTests.IItem>( i => { i.Name = "Item1"; i.Values.Add( 1 ); } ) );
+            b.Map.Add( "Key", d.Create<PocoCloneAndCreateTests.IItem>( i => i.Name = "InMap" ) );
+            b.Tags.Add( "Tag" );
+            b.Item.Name = "Item";
+            b.Item.Values.Add( 3712 );
+            b.OptionalItem = d.Create<PocoCloneAndCreateTests.IItem>( i => i.Name = "Optional" );
+            b.Any = d.Create<PocoCloneAndCreateTests.IItem>( i => i.Name = "Any" );
+            b.Record.Count = 1;
+            b.Record.Name = "Name";
+            b.RecordList = [(1, ["InRecord"])];
+            b.NullableItems.Add( null );
+            b.NullableItems.Add( d.Create<PocoCloneAndCreateTests.IItem>( i => i.Name = "NotNull" ) );
+            b.ItemArray = [d.Create<PocoCloneAndCreateTests.IItem>( i => i.Name = "InArray" )];
+        } );
+
+        var back = o.ToImmutable().ToMutable();
+        back.ShouldNotBeSameAs( o );
+
+        back.Power.ShouldBe( 42 );
+        back.Text.ShouldBe( "Text" );
+        back.Array.ShouldBe( [1, 2, 3] );
+        back.Array.ShouldNotBeSameAs( o.Array );
+
+        back.Items.Single().Name.ShouldBe( "Item1" );
+        back.Items.Single().ShouldNotBeSameAs( o.Items.Single() );
+        back.Items.Single().Values.ShouldBe( [1] );
+        back.Items.Single().Values.ShouldNotBeSameAs( o.Items.Single().Values );
+
+        back.Map["Key"].Name.ShouldBe( "InMap" );
+        back.Map["Key"].ShouldNotBeSameAs( o.Map["Key"] );
+        back.Tags.ShouldBe( ["Tag"] );
+        back.Tags.ShouldNotBeSameAs( o.Tags );
+
+        back.Item.Name.ShouldBe( "Item" );
+        back.Item.ShouldNotBeSameAs( o.Item );
+        back.Item.Values.ShouldBe( [3712] );
+
+        back.OptionalItem.ShouldNotBeNull().Name.ShouldBe( "Optional" );
+        back.OptionalItem.ShouldNotBeSameAs( o.OptionalItem );
+
+        back.Any.ShouldBeAssignableTo<PocoCloneAndCreateTests.IItem>().ShouldNotBeNull().Name.ShouldBe( "Any" );
+        back.Any.ShouldNotBeSameAs( o.Any );
+
+        back.Record.Count.ShouldBe( 1 );
+        back.Record.Name.ShouldBe( "Name" );
+        back.RecordList.ShouldNotBeSameAs( o.RecordList );
+        back.RecordList[0].Names.ShouldBe( ["InRecord"] );
+        back.RecordList[0].Names.ShouldNotBeSameAs( o.RecordList[0].Names );
+
+        back.NullableItems.Count.ShouldBe( 2 );
+        back.NullableItems[0].ShouldBeNull();
+        back.NullableItems[1].ShouldNotBeNull().Name.ShouldBe( "NotNull" );
+        back.NullableItems[1].ShouldNotBeSameAs( o.NullableItems[1] );
+
+        back.ItemArray.Single().Name.ShouldBe( "InArray" );
+        back.ItemArray.ShouldNotBeSameAs( o.ItemArray );
+        back.ItemArray[0].ShouldNotBeSameAs( o.ItemArray[0] );
+    }
 }
