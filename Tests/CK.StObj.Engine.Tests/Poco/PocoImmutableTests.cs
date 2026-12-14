@@ -288,4 +288,35 @@ public partial class PocoImmutableTests
         o.Lines.Add( "c" );
         i.LineCount.ShouldBe( 2 );
     }
+
+    [CKTypeDefiner]
+    public partial interface IWithSome : IPoco { IPoco Some { get; } }
+    public partial interface IResolveSome : IWithSome { new IItem Some { get; set; } }
+
+    [CKTypeDefiner]
+    public partial interface IWithPocoList : IPoco { IReadOnlyList<IPoco> Pocos { get; } }
+    public partial interface IResolvePocoList : IWithPocoList { new IList<IItem> Pocos { get; } }
+
+    [Test]
+    public async Task twin_views_typed_IPoco_return_a_fresh_mutable_copy_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( IItem ), typeof( IWithSome ), typeof( IResolveSome ), typeof( IWithPocoList ), typeof( IResolvePocoList ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+
+        var o = d.Create<IResolveSome>( r => r.Some = d.Create<IItem>( x => x.Name = "S" ) );
+        IImmutableResolveSome i = o.ToImmutable();
+        i.Some.ShouldBeAssignableTo<IImmutableItem>()!.Name.ShouldBe( "S" );
+        var view = ((IImmutableWithSome)i).Some.ShouldBeAssignableTo<IItem>()!;
+        view.Name.ShouldBe( "S" );
+        view.Name = "Changed";
+        i.Some.Name.ShouldBe( "S" );
+        ((IImmutableWithSome)i).Some.ShouldNotBeSameAs( view );
+
+        var l = d.Create<IResolvePocoList>( r => r.Pocos.Add( d.Create<IItem>( x => x.Name = "L" ) ) );
+        IImmutableResolvePocoList il = l.ToImmutable();
+        il.Pocos.Single().Name.ShouldBe( "L" );
+        ((IImmutableWithPocoList)il).Pocos.Single().ShouldBeAssignableTo<IItem>()!.Name.ShouldBe( "L" );
+    }
 }

@@ -320,7 +320,9 @@ sealed partial class PocoCopyGenerator
                 var f = p.Fields.FirstOrDefault( f => f.Name == prop.Name );
                 if( f != null )
                 {
-                    tRO.Append( f.PrivateFieldName ).Append( ";" ).NewLine();
+                    // The twin generator doesn't map IPoco: such a view gets the mutable form, a fresh copy at each read.
+                    tRO.Append( MentionsIPoco( prop.PropertyType ) ? ToMutable( f.Type, f.PrivateFieldName ) : f.PrivateFieldName )
+                       .Append( ";" ).NewLine();
                     continue;
                 }
                 // No field (a default implemented property, a property implemented by another code generator):
@@ -344,6 +346,10 @@ sealed partial class PocoCopyGenerator
         }
         return success;
     }
+
+    static bool MentionsIPoco( Type t ) => t == typeof( IPoco )
+                                           || (t.IsArray && MentionsIPoco( t.GetElementType()! ))
+                                           || (t.IsGenericType && t.GetGenericArguments().Any( MentionsIPoco ));
 
     /// <summary>
     /// Gets the C# name of the type of a property with its tuple element names: an explicit implementation must
