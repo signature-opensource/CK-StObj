@@ -8,7 +8,7 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Service.TypeCollector;
 
 [TestFixture]
-public class CKTypeKindDetectorTests
+public partial class CKTypeKindDetectorTests
 {
     public class Nop { }
 
@@ -111,14 +111,14 @@ public class CKTypeKindDetectorTests
     /// </summary>
     public interface INotPossible0 : IRealObject, IAutoService { }
     public interface INotPossible1 : IScopedAutoService, ISingletonAutoService { }
-    public interface INotPossible2 : IScopedAutoService, IPoco { }
-    public interface INotPossible3 : IRealObject, IPoco { }
-    public interface INotPossible4 : IAutoService, IPoco { }
+    public partial interface INotPossible2 : IScopedAutoService, IPoco { }
+    public partial interface INotPossible3 : IRealObject, IPoco { }
+    public partial interface INotPossible4 : IAutoService, IPoco { }
 
 
     public class NotPossible0 : ScopedDefiner, IRealObject { }
     public class NotPossible1 : ScopedDefinerLevel2, IRealObject { }
-    public class NotPossible2 : IPoco { }
+    public class NotPossible2 : IPoco { public IImmutablePoco ToImmutable() => throw new NotImplementedException(); }
 
     [Test]
     public void conflict_detection()
