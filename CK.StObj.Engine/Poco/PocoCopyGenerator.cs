@@ -33,7 +33,7 @@ namespace CK.Setup;
 /// is not supported.
 /// </para>
 /// </summary>
-sealed class PocoCopyGenerator
+sealed partial class PocoCopyGenerator
 {
     const string _copier = "CK.Core.PocoCopier_CK";
 
@@ -63,6 +63,7 @@ sealed class PocoCopyGenerator
         foreach( var p in _typeSystem.AllTypes.OfType<IPrimaryPocoType>().Where( t => !t.IsNullable ) )
         {
             GeneratePocoClassSupport( p );
+            GenerateImmutableClass( p );
         }
         while( _todo.TryDequeue( out var w ) )
         {

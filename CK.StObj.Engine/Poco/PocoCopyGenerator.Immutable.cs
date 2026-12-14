@@ -1,0 +1,186 @@
+using CK.CodeGen;
+using CK.Core;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text;
+
+namespace CK.Setup;
+
+/// <summary>
+/// The read-only Pocos: each Poco class (<c>X_CK</c>) has a nested <c>Immutable_CK</c> class that implements the
+/// <c>IImmutable*</c> twins of the family (written by the CK.Abstractions source generator), holds a deep snapshot
+/// of the mutable Poco, and converts back with <c>ToMutable()</c>.
+/// <para>
+/// The read-only form of a value is its mutable form when the twin doesn't change its type: it is then copied by
+/// <see cref="Clone(IPocoType, string)"/>.
+/// </para>
+/// </summary>
+sealed partial class PocoCopyGenerator
+{
+    const BindingFlags _declaredInstance = BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+
+    /// <summary>
+    /// Gets the immutable twin of a Poco interface: the return type of the <c>ToImmutable()</c> it declares.
+    /// </summary>
+    internal static Type? GetTwin( Type pocoInterface ) => pocoInterface.GetMethod( nameof( IPoco.ToImmutable ), _declaredInstance, Type.EmptyTypes )?.ReturnType;
+
+    /// <summary>
+    /// Gets the mutable interface of an immutable twin: the return type of the <c>ToMutable()</c> it declares.
+    /// </summary>
+    static Type? GetMutable( Type twin ) => twin.GetMethod( nameof( IImmutablePoco.ToMutable ), _declaredInstance, Type.EmptyTypes )?.ReturnType;
+
+    /// <summary>
+    /// Gets the C# name of the read-only class of a Poco family: it is nested in the Poco class.
+    /// </summary>
+    internal static string ImmutableClassName( IPrimaryPocoType p ) => p.ImplTypeName + ".Immutable_CK";
+
+    /// <summary>
+    /// Gets the C# type of the read-only form of a value of type <paramref name="t"/>.
+    /// </summary>
+    static string ImmutableTypeName( IPocoType t ) => t.ImplTypeName;
+
+    /// <summary>
+    /// Gets the expression that converts <paramref name="expr"/> of type <paramref name="t"/> to its read-only form.
+    /// The expression is evaluated once.
+    /// </summary>
+    string ToImmutable( IPocoType t, string expr ) => Clone( t, expr );
+
+    /// <summary>
+    /// Gets the expression that converts <paramref name="expr"/>, the read-only form of a value of type
+    /// <paramref name="t"/>, to a new mutable value. The expression is evaluated once.
+    /// </summary>
+    string ToMutable( IPocoType t, string expr ) => Clone( t, expr );
+
+    void GenerateImmutableClass( IPrimaryPocoType p )
+    {
+        var family = p.SecondaryTypes.Select( s => s.Type ).Prepend( p.Type ).ToArray();
+        var twins = family.Select( i => GetTwin( i ) ?? Throw.InvalidOperationException<Type>( $"Poco interface '{i:C}' has no ToImmutable() method." ) )
+                          .ToArray();
+
+        var tB = _context.Assembly.Code.Global.FindOrCreateAutoImplementedClass( _monitor, _context.Assembly.GetPocoStubs().GetPocoClass( p ) );
+        using var region = tB.Region();
+
+        // The mutable side: the ToImmutable() of every Poco interface it implements and the constructor from the snapshot.
+        foreach( var i in family.Concat( family.SelectMany( i => i.GetInterfaces() ) ).Distinct() )
+        {
+            var twin = GetTwin( i );
+            if( twin != null )
+            {
+                tB.Append( twin.ToCSharpName() ).Space().Append( i.ToCSharpName() ).Append( ".ToImmutable() => new Immutable_CK( this );" ).NewLine();
+            }
+        }
+        tB.Append( "internal " ).Append( tB.Name ).Append( "( Immutable_CK o ) : this()" )
+          .OpenBlock();
+        foreach( var f in p.Fields )
+        {
+            if( f.FieldAccess == PocoFieldAccessKind.AbstractReadOnly ) continue;
+            tB.Append( f.PrivateFieldName ).Append( " = " ).Append( ToMutable( f.Type, "o." + f.PrivateFieldName ) ).Append( ";" ).NewLine();
+        }
+        tB.CloseBlock();
+
+        // The read-only class is nested: it reads the private fields of the Poco class.
+        var tRO = tB.CreateType( "internal sealed class Immutable_CK" );
+        tRO.Definition.BaseTypes.AddRange( twins.Select( t => new ExtendedTypeName( t.ToCSharpName() ) ) );
+        foreach( var f in p.Fields )
+        {
+            tRO.Append( "internal readonly " ).Append( ImmutableTypeName( f.Type ) ).Space().Append( f.PrivateFieldName ).Append( ";" ).NewLine();
+        }
+        tRO.Append( "internal Immutable_CK( " ).Append( p.ImplTypeName ).Append( " o )" )
+           .OpenBlock();
+        foreach( var f in p.Fields )
+        {
+            // An abstract read-only field keeps its default value forever.
+            if( f.FieldAccess == PocoFieldAccessKind.AbstractReadOnly ) continue;
+            tRO.Append( f.PrivateFieldName ).Append( " = " ).Append( ToImmutable( f.Type, "o." + f.PrivateFieldName ) ).Append( ";" ).NewLine();
+        }
+        tRO.CloseBlock();
+
+        tRO.Append( "internal " ).Append( p.ImplTypeName ).Append( " ToMutable_CK() => new " ).Append( p.ImplTypeName ).Append( "( this );" ).NewLine()
+           .Append( "public override string ToString() => ToMutable_CK().ToString();" ).NewLine();
+
+        // The twins they extend bring their own properties and ToMutable().
+        var allTwins = twins.Concat( twins.SelectMany( t => t.GetInterfaces() ) )
+                            .Where( t => typeof( IImmutablePoco ).IsAssignableFrom( t ) )
+                            .Distinct();
+        foreach( var twin in allTwins )
+        {
+            var twinName = twin.ToCSharpName();
+            var mutable = GetMutable( twin );
+            if( mutable != null )
+            {
+                tRO.Append( mutable.ToCSharpName() ).Space().Append( twinName ).Append( ".ToMutable() => ToMutable_CK();" ).NewLine();
+            }
+            foreach( var prop in twin.GetProperties( _declaredInstance ) )
+            {
+                var f = p.Fields.FirstOrDefault( f => f.Name == prop.Name );
+                if( f == null ) continue;
+                tRO.Append( GetTypeName( prop ) ).Space().Append( twinName ).Append( "." ).Append( prop.Name )
+                   .Append( " => " ).Append( f.PrivateFieldName ).Append( ";" ).NewLine();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets the C# name of the type of a property with its tuple element names: an explicit implementation must
+    /// repeat them (CS8141) and <see cref="Type"/> doesn't carry them.
+    /// </summary>
+    static string GetTypeName( PropertyInfo prop )
+    {
+        var names = prop.GetCustomAttribute<TupleElementNamesAttribute>()?.TransformNames;
+        if( names == null ) return prop.PropertyType.ToCSharpName();
+        var b = new StringBuilder();
+        int idx = 0;
+        AppendTypeName( b, prop.PropertyType, names, ref idx );
+        return b.ToString();
+
+        // The names are in pre-order: a value tuple's own element names come before the ones of its elements.
+        static void AppendTypeName( StringBuilder b, Type t, IList<string?> names, ref int idx )
+        {
+            if( t.IsArray )
+            {
+                AppendTypeName( b, t.GetElementType()!, names, ref idx );
+                b.Append( "[]" );
+                return;
+            }
+            var underlying = Nullable.GetUnderlyingType( t );
+            if( underlying != null )
+            {
+                AppendTypeName( b, underlying, names, ref idx );
+                b.Append( '?' );
+                return;
+            }
+            if( !t.IsGenericType )
+            {
+                b.Append( t.ToCSharpName() );
+                return;
+            }
+            var args = t.GetGenericArguments();
+            if( t.FullName?.StartsWith( "System.ValueTuple`", StringComparison.Ordinal ) is true )
+            {
+                // shortcut: a tuple of more than 7 elements (nested TRest) is not supported.
+                int first = idx;
+                idx += args.Length;
+                b.Append( '(' );
+                for( int i = 0; i < args.Length; ++i )
+                {
+                    if( i > 0 ) b.Append( ", " );
+                    AppendTypeName( b, args[i], names, ref idx );
+                    if( names[first + i] is string n ) b.Append( ' ' ).Append( n );
+                }
+                b.Append( ')' );
+                return;
+            }
+            var def = t.GetGenericTypeDefinition().ToCSharpName( withNamespace: true, typeDeclaration: false );
+            b.Append( def, 0, def.IndexOf( '<' ) ).Append( '<' );
+            for( int i = 0; i < args.Length; ++i )
+            {
+                if( i > 0 ) b.Append( ", " );
+                AppendTypeName( b, args[i], names, ref idx );
+            }
+            b.Append( '>' );
+        }
+    }
+}
