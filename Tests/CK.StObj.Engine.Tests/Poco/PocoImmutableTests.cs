@@ -231,4 +231,40 @@ public partial class PocoImmutableTests
         m.PocoRecords[1].ShouldBeNull();
         m.RecordMap["k"].Names.ShouldBe( ["m"] );
     }
+
+    public partial interface IWithAny : IPoco
+    {
+        object? Any { get; set; }
+        IList<object> Objects { get; }
+    }
+
+    [Test]
+    public async Task object_values_holding_a_Poco_become_read_only_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( IItem ), typeof( IWithAny ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+
+        var o = d.Create<IWithAny>( w =>
+        {
+            w.Any = d.Create<IItem>( x => x.Name = "Any" );
+            w.Objects.Add( d.Create<IItem>( x => x.Name = "InList" ) );
+            w.Objects.Add( "Text" );
+        } );
+        IImmutableWithAny i = o.ToImmutable();
+        i.Any.ShouldBeAssignableTo<IImmutableItem>()!.Name.ShouldBe( "Any" );
+        i.Objects[0].ShouldBeAssignableTo<IImmutableItem>()!.Name.ShouldBe( "InList" );
+        i.Objects[1].ShouldBe( "Text" );
+
+        IWithAny m = i.ToMutable();
+        m.Any.ShouldBeAssignableTo<IItem>()!.Name.ShouldBe( "Any" );
+        m.Objects[0].ShouldBeAssignableTo<IItem>();
+
+        // A read-only Poco in a mutable object property: kept by ToImmutable(), shared by Clone().
+        var ro = d.Create<IItem>( x => x.Name = "RO" ).ToImmutable();
+        var o2 = d.Create<IWithAny>( w => w.Any = ro );
+        o2.Clone().Any.ShouldBeSameAs( ro );
+        o2.ToImmutable().Any.ShouldBeSameAs( ro );
+    }
 }

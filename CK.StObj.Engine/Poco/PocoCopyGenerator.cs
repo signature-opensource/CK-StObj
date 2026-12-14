@@ -60,6 +60,7 @@ sealed partial class PocoCopyGenerator
         using var _ = _monitor.OpenInfo( "Generating the Poco copy support." );
         _copierType.GeneratedByComment().NewLine();
         GenerateCloneAny();
+        GenerateImmutableAny();
         foreach( var p in _typeSystem.AllTypes.OfType<IPrimaryPocoType>().Where( t => !t.IsNullable ) )
         {
             GeneratePocoClassSupport( p );
@@ -77,6 +78,8 @@ sealed partial class PocoCopyGenerator
         _copierType.Append( "internal static object? CloneAny( object? v )" )
                    .OpenBlock()
                    .Append( "if( v == null ) return null;" ).NewLine()
+                   // A read-only Poco is not a final type: it can't change, it is shared.
+                   .Append( "if( v is IImmutablePoco ) return v;" ).NewLine()
                    .Append( "switch( CK.Core.PocoDirectory_CK.NonNullableFinalTypes.GetValueOrDefault( v.GetType(), -1 ) )" )
                    .OpenBlock();
         foreach( var t in _typeSystem.NonNullableFinalTypes )

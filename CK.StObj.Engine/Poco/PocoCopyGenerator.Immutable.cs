@@ -83,6 +83,8 @@ sealed partial class PocoCopyGenerator
     static bool Changes( IPocoType t ) => Normalize( t ) switch
     {
         IPrimaryPocoType or IAbstractPocoType => true,
+        // An object can hold a Poco: it becomes read-only.
+        { Kind: PocoTypeKind.Any } => true,
         ICollectionPocoType { Kind: PocoTypeKind.List or PocoTypeKind.Array } c => Changes( c.ItemTypes[0] ),
         // In a Poco field, a collection never directly contains a collection: a dictionary changes with its values.
         ICollectionPocoType { Kind: PocoTypeKind.Dictionary } c => Changes( c.ItemTypes[1] ),
@@ -100,6 +102,7 @@ sealed partial class PocoCopyGenerator
         IPrimaryPocoType p => $"(({p.ImplTypeName}){expr})?.ToImmutable_CK()",
         // Virtual: the family of the value knows its read-only class.
         IAbstractPocoType => $"{expr}?.ToImmutable()",
+        { Kind: PocoTypeKind.Any } => $"{_copier}.ToImmutableAny( {expr} )",
         var n when Changes( n ) => $"{_copier}.{Request( t.IsNullable && t.Type.IsValueType ? "IN" : "I", n )}( {expr} )",
         _ => Clone( t, expr )
     };
@@ -112,6 +115,7 @@ sealed partial class PocoCopyGenerator
     {
         IPrimaryPocoType => $"{expr}?.ToMutable_CK()",
         IAbstractPocoType => $"{expr}?.ToMutable()",
+        { Kind: PocoTypeKind.Any } => $"{_copier}.ToMutableAny( {expr} )",
         var n when Changes( n ) => $"{_copier}.{Request( t.IsNullable && t.Type.IsValueType ? "MN" : "M", n )}( {expr} )",
         _ => Clone( t, expr )
     };
@@ -190,6 +194,21 @@ sealed partial class PocoCopyGenerator
         }
         c.Append( "return c;" )
          .CloseBlock();
+    }
+
+    void GenerateImmutableAny()
+    {
+        // shortcut: a collection held by an object is copied by CloneAny: its Pocos stay mutable (version 1 limit).
+        _copierType.Append( """
+                            internal static object? ToImmutableAny( object? v ) => v switch
+                            {
+                                null => null,
+                                IPoco p => p.ToImmutable(),
+                                IImmutablePoco => v,
+                                _ => CloneAny( v )
+                            };
+                            internal static object? ToMutableAny( object? v ) => v is IImmutablePoco r ? r.ToMutable() : CloneAny( v );
+                            """ ).NewLine();
     }
 
     void GenerateImmutableClass( IPrimaryPocoType p )
