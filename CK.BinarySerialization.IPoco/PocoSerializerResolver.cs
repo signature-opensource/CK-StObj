@@ -2,6 +2,7 @@ using CK.Core;
 using CK.Poco.Exc.Json;
 using Microsoft.Extensions.DependencyInjection;
 using System;
+using System.Reflection;
 
 namespace CK.BinarySerialization;
 
@@ -27,20 +28,26 @@ public sealed class PocoSerializerResolver : ISerializerResolver
     /// <inheritdoc />
     public ISerializationDriver? TryFindDriver( BinarySerializerContext context, Type t )
     {
-        if( !t.IsClass || !typeof( IPoco ).IsAssignableFrom( t ) ) return null;
+        if( !t.IsClass || !(typeof( IPoco ).IsAssignableFrom( t ) || typeof( IImmutablePoco ).IsAssignableFrom( t )) ) return null;
         var f = context.Services.GetRequiredService<PocoDirectory>().Find( t );
         if( f == null ) return null;
         var tR = typeof( PocoSerializableDriver<> ).MakeGenericType( t );
         return ((ISerializationDriver)Activator.CreateInstance( tR, f )!).Nullable;
     }
 
-    sealed class PocoSerializableDriver<T> : ReferenceTypeSerializer<T>, ISerializationDriverTypeRewriter where T : class, IPoco
+    // T is a Poco class or a read-only Poco class: a read-only Poco is written as the JSON of its mutable twin.
+    sealed class PocoSerializableDriver<T> : ReferenceTypeSerializer<T>, ISerializationDriverTypeRewriter where T : class
     {
-        readonly IPocoFactory _factory;
+        readonly Type _typeToWrite;
 
         public PocoSerializableDriver( IPocoFactory factory )
         {
-            _factory = factory;
+            // The type of a read-only Poco is the twin of the primary interface: the return type of its ToImmutable().
+            _typeToWrite = typeof( IImmutablePoco ).IsAssignableFrom( typeof( T ) )
+                            ? factory.PrimaryInterface.GetMethod( nameof( IPoco.ToImmutable ),
+                                                                  BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly,
+                                                                  Type.EmptyTypes )!.ReturnType
+                            : factory.PrimaryInterface;
         }
 
         public override string DriverName => "IPocoJson";
@@ -49,7 +56,7 @@ public sealed class PocoSerializerResolver : ISerializerResolver
 
         public override SerializationDriverCacheLevel CacheLevel => SerializationDriverCacheLevel.Context;
 
-        public Type GetTypeToWrite( Type type ) => _factory.PrimaryInterface;
+        public Type GetTypeToWrite( Type type ) => _typeToWrite;
 
         protected override void Write( IBinarySerializer s, in T o )
         {
@@ -62,7 +69,8 @@ public sealed class PocoSerializerResolver : ISerializerResolver
             // is "AllExchangeable").
             using( var m = Util.RecyclableStreamManager.GetStream() )
             {
-                o.WriteJson( m, withType: false, PocoJsonExportOptions.ToStringDefault );
+                IPoco p = o as IPoco ?? ((IImmutablePoco)o).ToMutable();
+                p.WriteJson( m, withType: false, PocoJsonExportOptions.ToStringDefault );
                 if( m.Position > int.MaxValue / 2 )
                 {
                     Throw.InvalidOperationException( $"Writing '{typeof( T )}' instance requires {m.Position} bytes. This is bigger than the maximal authorized size of int.MaxValue/2 ({int.MaxValue / 2})." );
