@@ -319,4 +319,18 @@ public partial class PocoImmutableTests
         il.Pocos.Single().Name.ShouldBe( "L" );
         ((IImmutableWithPocoList)il).Pocos.Single().ShouldBeAssignableTo<IItem>()!.Name.ShouldBe( "L" );
     }
+
+    [Test]
+    public async Task the_directory_finds_a_family_from_its_twins_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( IBasic ), typeof( IBasicMore ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+
+        var f = d.Find( typeof( IBasicMore ) ).ShouldNotBeNull();
+        d.Find( typeof( IImmutableBasicMore ) ).ShouldBeSameAs( f );
+        d.Find( typeof( IImmutableBasic ) ).ShouldBeSameAs( f );
+        d.Find( d.Create<IBasicMore>().ToImmutable().GetType() ).ShouldBeSameAs( f );
+    }
 }

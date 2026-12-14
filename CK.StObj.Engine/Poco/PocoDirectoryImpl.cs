@@ -68,7 +68,9 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
              .Append( "foreach( var i in f.Interfaces ) _factoriesT.Add( i, f );" ).NewLine()
              .Append( "// The factory type itself is also registered. This enables to locate the Poco instance from its GetType()." ).NewLine()
              .Append( "_factoriesT.Add( f.PocoClassType, f );" ).NewLine()
-             .CloseBlock();
+             .CloseBlock()
+             // The twins and the read-only class of a family.
+             .Append( "internal static void RegisterType( Type t, IPocoFactory f ) => _factoriesT.Add( t, f );" ).NewLine();
 
         foreach( var pocoType in primaries )
         {
@@ -238,9 +240,14 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
             tFB.Append( "public IReadOnlyList<Type> Interfaces => " ).AppendArray( interfaces ).Append( ";" )
                .NewLine();
 
-            tFB.CreateFunction( "public " + factoryClassName + "()" )
-                .Append( "PocoDirectory_CK.Register( this );" ).NewLine()
-                .Append( tB.Name ).Append( "._factory = this;" );
+            var ctor = tFB.CreateFunction( "public " + factoryClassName + "()" )
+                          .Append( "PocoDirectory_CK.Register( this );" ).NewLine()
+                          .Append( tB.Name ).Append( "._factory = this;" ).NewLine();
+            foreach( var twin in interfaces.Select( PocoCopyGenerator.GetTwin ).Where( t => t != null ) )
+            {
+                ctor.Append( "PocoDirectory_CK.RegisterType( typeof(" ).Append( twin!.ToCSharpName() ).Append( "), this );" ).NewLine();
+            }
+            ctor.Append( "PocoDirectory_CK.RegisterType( typeof(" ).Append( PocoCopyGenerator.ImmutableClassName( pocoType ) ).Append( "), this );" ).NewLine();
 
             foreach( var i in interfaces )
             {
