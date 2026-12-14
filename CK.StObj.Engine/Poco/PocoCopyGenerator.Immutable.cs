@@ -253,8 +253,9 @@ sealed partial class PocoCopyGenerator
                             """ ).NewLine();
     }
 
-    void GenerateImmutableClass( IPrimaryPocoType p )
+    bool GenerateImmutableClass( IPrimaryPocoType p )
     {
+        bool success = true;
         var family = p.SecondaryTypes.Select( s => s.Type ).Prepend( p.Type ).ToArray();
         var twins = family.Select( i => GetTwin( i ) ?? Throw.InvalidOperationException<Type>( $"Poco interface '{i:C}' has no ToImmutable() method." ) )
                           .ToArray();
@@ -315,12 +316,33 @@ sealed partial class PocoCopyGenerator
             }
             foreach( var prop in twin.GetProperties( _declaredInstance ) )
             {
+                tRO.Append( GetTypeName( prop ) ).Space().Append( twinName ).Append( "." ).Append( prop.Name ).Append( " => " );
                 var f = p.Fields.FirstOrDefault( f => f.Name == prop.Name );
-                if( f == null ) continue;
-                tRO.Append( GetTypeName( prop ) ).Space().Append( twinName ).Append( "." ).Append( prop.Name )
-                   .Append( " => " ).Append( f.PrivateFieldName ).Append( ";" ).NewLine();
+                if( f != null )
+                {
+                    tRO.Append( f.PrivateFieldName ).Append( ";" ).NewLine();
+                    continue;
+                }
+                // No field (a default implemented property, a property implemented by another code generator):
+                // the mutable property is read on a fresh mutable copy.
+                var mProp = mutable?.GetProperty( prop.Name, _declaredInstance );
+                tRO.Append( "((" ).Append( mutable?.ToCSharpName() ).Append( ")ToMutable_CK())." ).Append( prop.Name );
+                if( mProp != null && mProp.PropertyType != prop.PropertyType )
+                {
+                    if( mProp.PropertyType.IsInterface && GetTwin( mProp.PropertyType ) == prop.PropertyType )
+                    {
+                        tRO.Append( "?.ToImmutable()" );
+                    }
+                    else
+                    {
+                        _monitor.Error( $"Property '{twin:C}.{prop.Name}' has no Poco field and its type differs from '{mutable:C}.{prop.Name}': this is not supported." );
+                        success = false;
+                    }
+                }
+                tRO.Append( ";" ).NewLine();
             }
         }
+        return success;
     }
 
     /// <summary>

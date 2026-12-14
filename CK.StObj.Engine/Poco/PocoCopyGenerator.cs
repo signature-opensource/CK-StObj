@@ -61,16 +61,17 @@ sealed partial class PocoCopyGenerator
         _copierType.GeneratedByComment().NewLine();
         GenerateCloneAny();
         GenerateImmutableAny();
+        bool success = true;
         foreach( var p in _typeSystem.AllTypes.OfType<IPrimaryPocoType>().Where( t => !t.IsNullable ) )
         {
             GeneratePocoClassSupport( p );
-            GenerateImmutableClass( p );
+            success &= GenerateImmutableClass( p );
         }
         while( _todo.TryDequeue( out var w ) )
         {
             GenerateHelper( w.Kind, w.Type );
         }
-        return true;
+        return success;
     }
 
     void GenerateCloneAny()
