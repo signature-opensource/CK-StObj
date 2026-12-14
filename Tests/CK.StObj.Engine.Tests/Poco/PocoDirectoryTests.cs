@@ -12,10 +12,10 @@ namespace CK.StObj.Engine.Tests.Poco;
 
 
 [TestFixture]
-public class PocoDirectoryTests
+public partial class PocoDirectoryTests
 {
     [ExternalName( "Test", "PreviousTest1", "PreviousTest2" )]
-    public interface ICmdTest : IPoco
+    public partial interface ICmdTest : IPoco
     {
     }
 
@@ -52,10 +52,10 @@ public class PocoDirectoryTests
     }
 
     [ExternalName( "Test", "Prev1", "Test" )]
-    public interface ICmdBadName1 : IPoco { }
+    public partial interface ICmdBadName1 : IPoco { }
 
     [ExternalName( "Test", "Test" )]
-    public interface ICmdBadName2 : IPoco { }
+    public partial interface ICmdBadName2 : IPoco { }
 
     [Test]
     public void duplicate_names_on_the_Poco_are_errors()
@@ -68,13 +68,13 @@ public class PocoDirectoryTests
         }
     }
 
-    public interface ICmdNoName : IPoco { }
+    public partial interface ICmdNoName : IPoco { }
 
-    public interface ICmdNoNameA : ICmdNoName { }
+    public partial interface ICmdNoNameA : ICmdNoName { }
 
-    public interface ICmdNoNameB : ICmdNoName { }
+    public partial interface ICmdNoNameB : ICmdNoName { }
 
-    public interface ICmdNoNameC : ICmdNoNameA, ICmdNoNameB { }
+    public partial interface ICmdNoNameC : ICmdNoNameA, ICmdNoNameB { }
 
     [Test]
     public async Task when_no_PocoName_is_defined_the_Poco_uses_its_PrimaryInterface_FullName_Async()
@@ -92,7 +92,7 @@ public class PocoDirectoryTests
     }
 
     [ExternalName( "NoWay" )]
-    public interface ICmdSecondary : ICmdNoName
+    public partial interface ICmdSecondary : ICmdNoName
     {
     }
 
@@ -104,12 +104,12 @@ public class PocoDirectoryTests
     }
 
     [ExternalName( "Cmd1" )]
-    public interface ICmd1 : IPoco
+    public partial interface ICmd1 : IPoco
     {
     }
 
     [ExternalName( "Cmd1" )]
-    public interface ICmd1Bis : IPoco
+    public partial interface ICmd1Bis : IPoco
     {
     }
 

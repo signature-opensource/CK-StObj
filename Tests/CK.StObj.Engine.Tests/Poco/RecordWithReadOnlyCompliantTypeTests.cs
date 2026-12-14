@@ -15,9 +15,9 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Poco;
 
 [TestFixture]
-public class RecordWithReadOnlyCompliantTypeTests
+public partial class RecordWithReadOnlyCompliantTypeTests
 {
-    public interface IWithRecordStruct : IPoco
+    public partial interface IWithRecordStruct : IPoco
     {
         public record struct ThingDetail( int Power, string Name = "Albert" );
 
@@ -82,12 +82,12 @@ public class RecordWithReadOnlyCompliantTypeTests
         }
     }
 
-    public interface IFailedWithStruct1 : IPoco
+    public partial interface IFailedWithStruct1 : IPoco
     {
         ref DetailWithFields WithFields { get; }
     }
 
-    public interface IFailedWithStruct2 : IPoco
+    public partial interface IFailedWithStruct2 : IPoco
     {
         ref DetailWithProperties WithProperties { get; }
     }
@@ -123,7 +123,7 @@ public class RecordWithReadOnlyCompliantTypeTests
         }
     }
 
-    public interface IWithComplexRecords : IPoco
+    public partial interface IWithComplexRecords : IPoco
     {
         public record struct MyThingDetail( int Power = 42, string Name = "Einstein" );
 
@@ -156,13 +156,13 @@ public class RecordWithReadOnlyCompliantTypeTests
         p.B.Funny.A.Inner.F.Name.ShouldBe( "Einstein" );
     }
 
-    public interface IRecordWithPoco : IPoco
+    public partial interface IRecordWithPoco : IPoco
     {
         public record struct Rec( int A, (IFailedWithStruct1 IAmHere, int B) Inside );
         ref Rec Pof { get; }
     }
 
-    public interface IRecordWithPoco2 : IPoco
+    public partial interface IRecordWithPoco2 : IPoco
     {
         public record struct Rec( IFailedWithStruct2 IAmHere, int B );
         ref Rec Pof { get; }
@@ -181,7 +181,7 @@ public class RecordWithReadOnlyCompliantTypeTests
             "  CK.StObj.Engine.Tests.Poco.RecordWithReadOnlyCompliantTypeTests.IFailedWithStruct2 IAmHere" );
     }
 
-    public interface IHoldRecList : IPoco
+    public partial interface IHoldRecList : IPoco
     {
         public record struct Rec( List<Rec> R, int A );
 
@@ -196,7 +196,7 @@ public class RecordWithReadOnlyCompliantTypeTests
             "List<CK.StObj.Engine.Tests.Poco.RecordWithReadOnlyCompliantTypeTests.IHoldRecList.Rec> R" );
     }
 
-    public interface IHoldRecArray : IPoco
+    public partial interface IHoldRecArray : IPoco
     {
         public record struct Rec( Rec[] R, int A );
 
@@ -211,7 +211,7 @@ public class RecordWithReadOnlyCompliantTypeTests
             "  CK.StObj.Engine.Tests.Poco.RecordWithReadOnlyCompliantTypeTests.IHoldRecArray.Rec[] R" );
     }
 
-    public interface IHoldRecDic : IPoco
+    public partial interface IHoldRecDic : IPoco
     {
         public record struct Rec( Dictionary<int, Rec> R, int A );
 
@@ -226,12 +226,12 @@ public class RecordWithReadOnlyCompliantTypeTests
             "  Dictionary<int,CK.StObj.Engine.Tests.Poco.RecordWithReadOnlyCompliantTypeTests.IHoldRecDic.Rec> R" );
     }
 
-    public interface IAnonymousRecordWithPoco : IPoco
+    public partial interface IAnonymousRecordWithPoco : IPoco
     {
         ref (IFailedWithStruct1 A, int B) Pof { get; }
     }
 
-    public interface IAnonymousRecordWithPoco2 : IPoco
+    public partial interface IAnonymousRecordWithPoco2 : IPoco
     {
         ref (int A, (IFailedWithStruct2 IAmHere, int B) Inside) Pof { get; }
     }
@@ -249,7 +249,7 @@ public class RecordWithReadOnlyCompliantTypeTests
             "    CK.StObj.Engine.Tests.Poco.RecordWithReadOnlyCompliantTypeTests.IFailedWithStruct2 IAmHere" );
     }
 
-    public interface IHoldAnonymousRecList : IPoco
+    public partial interface IHoldAnonymousRecList : IPoco
     {
         ref (List<int> R, int A) P { get; }
     }
@@ -262,7 +262,7 @@ public class RecordWithReadOnlyCompliantTypeTests
             "List<int> R" );
     }
 
-    public interface IHoldAnonymousRecArray : IPoco
+    public partial interface IHoldAnonymousRecArray : IPoco
     {
         ref ((int[] R, bool B) Inside, int A) P { get; }
     }
@@ -276,7 +276,7 @@ public class RecordWithReadOnlyCompliantTypeTests
             "    int[] R" );
     }
 
-    public interface IHoldRecAnonymousDic : IPoco
+    public partial interface IHoldRecAnonymousDic : IPoco
     {
         ref (Dictionary<int, long> R, int A) P { get; }
     }
@@ -292,7 +292,7 @@ public class RecordWithReadOnlyCompliantTypeTests
 
 
     // To be investigated... This is doable but honestly, do we need this?
-    public interface IWithGenericRecordStruct : IPoco
+    public partial interface IWithGenericRecordStruct : IPoco
     {
         public record struct ThingDetail<T>( int Power, T X, List<int> Values, string Name = "Albert" );
 
@@ -313,7 +313,7 @@ public class RecordWithReadOnlyCompliantTypeTests
         Second
     }
 
-    public interface IWithRecordStructWithEnum : IPoco
+    public partial interface IWithRecordStructWithEnum : IPoco
     {
         public record struct DetailWithEnum( int Power, SimpleEnum Level );
 

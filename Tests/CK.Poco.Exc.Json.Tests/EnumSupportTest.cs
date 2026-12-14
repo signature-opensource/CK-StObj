@@ -11,7 +11,7 @@ namespace CK.Poco.Exc.Json.Tests;
 
 
 [TestFixture]
-public class EnumSupportTest
+public partial class EnumSupportTest
 {
     [ExternalName( "WorkingCode" )]
     public enum Code
@@ -21,7 +21,7 @@ public class EnumSupportTest
         Pending
     }
 
-    public interface ITest : IPoco
+    public partial interface ITest : IPoco
     {
         Code Working { get; set; }
 
@@ -77,7 +77,7 @@ public class EnumSupportTest
         Pending = ulong.MaxValue
     }
 
-    public interface IWithULong : IPoco
+    public partial interface IWithULong : IPoco
     {
         CodeOnULong Code { get; set; }
 
@@ -106,7 +106,7 @@ public class EnumSupportTest
         o.ToString().ShouldBe( @"{""Code"":""18446744073709551615"",""Result"":[""ULCode"",""18446744073709551615""]}" );
     }
 
-    public interface IWithList : IPoco
+    public partial interface IWithList : IPoco
     {
         IList<Code> Codes { get; }
     }

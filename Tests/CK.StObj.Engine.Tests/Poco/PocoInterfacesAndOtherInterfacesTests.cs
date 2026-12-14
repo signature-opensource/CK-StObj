@@ -10,45 +10,45 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Poco;
 
 [TestFixture]
-public class PocoInterfacesAndOtherInterfacesTests
+public partial class PocoInterfacesAndOtherInterfacesTests
 {
     [CKTypeDefiner]
-    public interface ICommand : IPoco
+    public partial interface ICommand : IPoco
     {
     }
 
     [CKTypeSuperDefiner]
-    public interface ICommandPart : ICommand
+    public partial interface ICommandPart : ICommand
     {
     }
 
-    public interface ICommandAuthUnsafe : ICommandPart
-    {
-    }
-
-    [CKTypeDefiner]
-    public interface ICommandAuthDeviceId : ICommandAuthUnsafe
+    public partial interface ICommandAuthUnsafe : ICommandPart
     {
     }
 
     [CKTypeDefiner]
-    public interface ICommandAuthNormal : ICommandAuthUnsafe
+    public partial interface ICommandAuthDeviceId : ICommandAuthUnsafe
     {
     }
 
     [CKTypeDefiner]
-    public interface ICommandAuthCritical : ICommandAuthNormal
+    public partial interface ICommandAuthNormal : ICommandAuthUnsafe
     {
     }
 
-    public interface IFinal1 : ICommandAuthCritical
-    {
-    }
-    public interface IFinal2 : ICommandAuthDeviceId
+    [CKTypeDefiner]
+    public partial interface ICommandAuthCritical : ICommandAuthNormal
     {
     }
 
-    public interface IIndependent : IPoco
+    public partial interface IFinal1 : ICommandAuthCritical
+    {
+    }
+    public partial interface IFinal2 : ICommandAuthDeviceId
+    {
+    }
+
+    public partial interface IIndependent : IPoco
     {
     }
 

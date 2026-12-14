@@ -11,9 +11,9 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Poco;
 
 [TestFixture]
-public class PocoWithCollectionsTests
+public partial class PocoWithCollectionsTests
 {
-    public interface ISimpleCollections : IPoco
+    public partial interface ISimpleCollections : IPoco
     {
         public IList<string> Strings { get; }
 
@@ -35,12 +35,12 @@ public class PocoWithCollectionsTests
         p.DistinctValues.ShouldNotBeNull().ShouldBeEmpty();
     }
 
-    public interface IWithArray : IPoco
+    public partial interface IWithArray : IPoco
     {
         int[] Array { get; }
     }
 
-    public interface IWithArraySetter : IWithArray
+    public partial interface IWithArraySetter : IWithArray
     {
         new int[] Array { get; set; }
     }
@@ -72,7 +72,7 @@ public class PocoWithCollectionsTests
         p.Array.ShouldBeSameAs( Array.Empty<int>() );
     }
 
-    public interface IInvalid : IPoco
+    public partial interface IInvalid : IPoco
     {
         IDictionary<string?, bool> Configurations { get; }
     }
@@ -83,7 +83,7 @@ public class PocoWithCollectionsTests
         TestHelper.GetFailedCollectorResult( [typeof( IInvalid )], "IDictionary<string,bool>' key cannot be nullable. Nullable type 'string?' cannot be a key." );
     }
 
-    public interface IInvalidAbstractCollectionInside : IPoco
+    public partial interface IInvalidAbstractCollectionInside : IPoco
     {
         IList<IList<int>> NoWay { get; }
     }
@@ -95,12 +95,12 @@ public class PocoWithCollectionsTests
             "Invalid collection 'IList<int>' in Property 'CK.StObj.Engine.Tests.Poco.PocoWithCollectionsTests.IInvalidAbstractCollectionInside.NoWay'." );
     }
 
-    public interface IInvalidConcreteList : IPoco
+    public partial interface IInvalidConcreteList : IPoco
     {
         List<int> NoWay { get; }
     }
 
-    public interface IValidConcreteList : IPoco
+    public partial interface IValidConcreteList : IPoco
     {
         List<int>? Concrete { get; set; }
     }

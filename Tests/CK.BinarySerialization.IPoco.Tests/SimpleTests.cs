@@ -11,15 +11,15 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.BinarySerialization.Poco.Tests;
 
 [TestFixture]
-public class SimpleTests
+public partial class SimpleTests
 {
-    public interface ISimple : IPoco
+    public partial interface ISimple : IPoco
     {
         [DefaultValue( "Hello!" )]
         string Thing { get; set; }
     }
 
-    public interface ISimpleMore : ISimple
+    public partial interface ISimpleMore : ISimple
     {
         [DefaultValue( "World!" )]
         string AnotherThing { get; set; }
@@ -76,7 +76,7 @@ public class SimpleTests
         BinarySerializer.IdempotenceCheck( list, sC, dC );
     }
 
-    public interface IOtherSimple : IPoco
+    public partial interface IOtherSimple : IPoco
     {
         [DefaultValue( "Hello!" )]
         string Thing { get; set; }

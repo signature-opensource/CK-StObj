@@ -13,39 +13,39 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Poco;
 
 [TestFixture]
-public class ClosedPocoTests
+public partial class ClosedPocoTests
 {
     [CKTypeDefiner]
-    public interface ICloPoc : IClosedPoco
+    public partial interface ICloPoc : IClosedPoco
     {
     }
 
     [CKTypeSuperDefiner]
-    public interface ICloPocPart : IClosedPoco
+    public partial interface ICloPocPart : IClosedPoco
     {
     }
 
-    public interface IAuthenticatedCloPocPart : ICloPocPart
+    public partial interface IAuthenticatedCloPocPart : ICloPocPart
     {
         int ActorId { get; set; }
     }
 
-    public interface ICultureDependentCloPocPart : ICloPocPart
+    public partial interface ICultureDependentCloPocPart : ICloPocPart
     {
         int XLCID { get; set; }
     }
 
-    public interface IUserCloPoc : ICloPoc, IAuthenticatedCloPocPart
+    public partial interface IUserCloPoc : ICloPoc, IAuthenticatedCloPocPart
     {
         string UserName { get; set; }
     }
 
-    public interface IDocumentCloPoc : ICloPoc, IAuthenticatedCloPocPart
+    public partial interface IDocumentCloPoc : ICloPoc, IAuthenticatedCloPocPart
     {
         string DocName { get; set; }
     }
 
-    public interface ICultureUserCloPoc : IUserCloPoc, ICultureDependentCloPocPart
+    public partial interface ICultureUserCloPoc : IUserCloPoc, ICultureDependentCloPocPart
     {
     }
 
@@ -119,17 +119,17 @@ public class ClosedPocoTests
         factoryCultCloPoc.ShouldBeSameAs( factoryCloPoc );
     }
 
-    public interface IOther1UserCloPoc : IUserCloPoc
+    public partial interface IOther1UserCloPoc : IUserCloPoc
     {
         int OtherId1 { get; set; }
     }
 
-    public interface IOther2UserCloPoc : ICultureUserCloPoc
+    public partial interface IOther2UserCloPoc : ICultureUserCloPoc
     {
         int OtherId2 { get; set; }
     }
 
-    public interface IUserFinalCloPoc : IOther1UserCloPoc, IOther2UserCloPoc
+    public partial interface IUserFinalCloPoc : IOther1UserCloPoc, IOther2UserCloPoc
     {
     }
 
@@ -175,17 +175,17 @@ public class ClosedPocoTests
         fUser.ClosureInterface.ShouldBe( typeof( IUserFinalCloPoc ) );
     }
 
-    public interface INotClosedByDesign : IPoco
+    public partial interface INotClosedByDesign : IPoco
     {
         int A { get; set; }
     }
 
-    public interface IExtendNotClosedByDesign : INotClosedByDesign
+    public partial interface IExtendNotClosedByDesign : INotClosedByDesign
     {
         int B { get; set; }
     }
 
-    public interface IAnotherExtendNotClosedByDesign : INotClosedByDesign
+    public partial interface IAnotherExtendNotClosedByDesign : INotClosedByDesign
     {
         int C { get; set; }
     }

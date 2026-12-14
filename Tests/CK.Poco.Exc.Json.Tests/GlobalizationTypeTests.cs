@@ -13,7 +13,7 @@ namespace CK.Poco.Exc.Json.Tests;
 public partial class GlobalizationTypeTests
 {
     [ExternalName( "GlobalizationTypes" )]
-    public interface IAllTypes : IPoco
+    public partial interface IAllTypes : IPoco
     {
         FormattedString? PFormattedString { get; set; }
         CodeString PCodeString { get; set; }
@@ -47,7 +47,7 @@ public partial class GlobalizationTypeTests
         n2.ShouldBeEquivalentTo( n );
     }
 
-    public interface IWithUserMessage : IPoco
+    public partial interface IWithUserMessage : IPoco
     {
         UserMessage? UserMessage { get; set; }
         SimpleUserMessage? SimpleUserMessage { get; set; }
@@ -94,7 +94,7 @@ public partial class GlobalizationTypeTests
             """ );
     }
 
-    public interface IWithOnlyUserMessage : IPoco
+    public partial interface IWithOnlyUserMessage : IPoco
     {
         UserMessage? UserMessage { get; set; }
     }

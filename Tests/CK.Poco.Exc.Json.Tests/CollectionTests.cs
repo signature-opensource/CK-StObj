@@ -16,7 +16,7 @@ public partial class CollectionTests
 {
     [ExternalName( "IWithArray" )]
     [RegisterPocoType( typeof( string ) )]
-    public interface IWithArray : IPoco
+    public partial interface IWithArray : IPoco
     {
         int[] ArrayOfInt { get; set; }
 
@@ -95,7 +95,7 @@ public partial class CollectionTests
     [RegisterPocoType( typeof( List<int> ) )]
     [RegisterPocoType( typeof( List<object> ) )]
     [RegisterPocoType( typeof( object[] ) )]
-    public interface IWithLists : IPoco
+    public partial interface IWithLists : IPoco
     {
         IList<object> ListOfList { get; }
 
@@ -162,22 +162,22 @@ public partial class CollectionTests
     }
 
     [CKTypeDefiner]
-    public interface ISomeAbstract : IPoco
+    public partial interface ISomeAbstract : IPoco
     {
         string Name { get; set; }
     }
 
     [ExternalName( "Concrete" )]
-    public interface IConcrete : ISomeAbstract
+    public partial interface IConcrete : ISomeAbstract
     {
     }
 
-    public interface ISecondary : IConcrete
+    public partial interface ISecondary : IConcrete
     {
     }
 
     [RegisterPocoType( typeof( object[] ) )]
-    public interface IWithSets : IPoco
+    public partial interface IWithSets : IPoco
     {
         ISet<NormalizedCultureInfo> SetOfNC { get; }
 
@@ -241,7 +241,7 @@ public partial class CollectionTests
     [RegisterPocoType( typeof( Dictionary<string, object> ) )]
     [RegisterPocoType( typeof( Dictionary<int, object> ) )]
     [RegisterPocoType( typeof( object[] ) )]
-    public interface IWithDictionaries : IPoco
+    public partial interface IWithDictionaries : IPoco
     {
         IDictionary<string, object> DicOfDic { get; }
 
@@ -350,7 +350,7 @@ public partial class CollectionTests
         }
     }
 
-    public interface IWithDynamicObject : IPoco
+    public partial interface IWithDynamicObject : IPoco
     {
         IDictionary<string, int> OfInt { get; }
     }
@@ -395,7 +395,7 @@ public partial class CollectionTests
     public record struct Rec( object Obj );
 
     [RegisterPocoType( typeof( Rec ) )]
-    public interface IAllCollectionOfObjects : IPoco
+    public partial interface IAllCollectionOfObjects : IPoco
     {
         IList<object> List { get; }
 
@@ -403,7 +403,7 @@ public partial class CollectionTests
     }
 
     [NotExchangeable]
-    public interface IThing : IPoco
+    public partial interface IThing : IPoco
     {
         string Name { get; set; }
         int Power { get; set; }
@@ -508,7 +508,7 @@ public partial class CollectionTests
     }
 
     [RegisterPocoType( typeof( object[] ) )]
-    public interface IWithListsA : IPoco
+    public partial interface IWithListsA : IPoco
     {
         IList<ISomeAbstract> ListOfAbstract { get; }
 
@@ -601,7 +601,7 @@ public partial class CollectionTests
     }
 
     [RegisterPocoType( typeof( object[] ) )]
-    public interface IWithDicsA : IPoco
+    public partial interface IWithDicsA : IPoco
     {
         IDictionary<NormalizedCultureInfo, ISomeAbstract> DicOfAbstract { get; }
 

@@ -13,23 +13,23 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Poco;
 
 [TestFixture]
-public class AbstractReadOnlyPropertyTests
+public partial class AbstractReadOnlyPropertyTests
 {
     [CKTypeDefiner]
-    public interface ICommand : IPoco
+    public partial interface ICommand : IPoco
     {
         [DefaultValue( "Yes!" )]
         string V { get; set; }
     }
 
-    public interface IRealCommand : ICommand { }
+    public partial interface IRealCommand : ICommand { }
 
-    public interface IWithNonNullAbstract : IPoco
+    public partial interface IWithNonNullAbstract : IPoco
     {
         IPoco Some { get; }
     }
 
-    public interface IWithNonNullAbstract2 : IPoco
+    public partial interface IWithNonNullAbstract2 : IPoco
     {
         ICommand Some { get; }
     }
@@ -53,12 +53,12 @@ public class AbstractReadOnlyPropertyTests
         }
     }
 
-    public interface IResolveSome : IWithNonNullAbstract
+    public partial interface IResolveSome : IWithNonNullAbstract
     {
         new IRealCommand Some { get; set; }
     }
 
-    public interface IResolveSome2 : IWithNonNullAbstract2
+    public partial interface IResolveSome2 : IWithNonNullAbstract2
     {
         new IRealCommand Some { get; set; }
     }
@@ -92,12 +92,12 @@ public class AbstractReadOnlyPropertyTests
         }
     }
 
-    public interface IWithNullAbstract : IPoco
+    public partial interface IWithNullAbstract : IPoco
     {
         IPoco? Some { get; }
     }
 
-    public interface IWithNullAbstract2 : IPoco
+    public partial interface IWithNullAbstract2 : IPoco
     {
         ICommand? Some { get; }
     }
@@ -126,68 +126,68 @@ public class AbstractReadOnlyPropertyTests
     }
 
     [CKTypeDefiner]
-    public interface IHaveAutoProperty : IPoco
+    public partial interface IHaveAutoProperty : IPoco
     {
         object Auto { get; }
     }
 
     #region Reference type (IReadOnlyList)
-    public interface IAutoListPrimary1 : IPoco, IHaveAutoProperty
+    public partial interface IAutoListPrimary1 : IPoco, IHaveAutoProperty
     {
         new IList<string> Auto { get; }
     }
-    public interface IAutoListExtension1 : IAutoListPrimary1
+    public partial interface IAutoListExtension1 : IAutoListPrimary1
     {
         new IReadOnlyList<string>? Auto { get; }
     }
 
-    public interface IAutoListPrimary2 : IPoco, IHaveAutoProperty
+    public partial interface IAutoListPrimary2 : IPoco, IHaveAutoProperty
     {
         new IReadOnlyList<string>? Auto { get; }
     }
-    public interface IAutoListExtension2 : IAutoListPrimary2
+    public partial interface IAutoListExtension2 : IAutoListPrimary2
     {
         new IList<string> Auto { get; }
     }
     #endregion
 
     #region Value type (int)
-    public interface IAutoIntPrimary1 : IPoco, IHaveAutoProperty
+    public partial interface IAutoIntPrimary1 : IPoco, IHaveAutoProperty
     {
         new int Auto { get; }
     }
-    public interface IAutoIntExtension1 : IAutoIntPrimary1
+    public partial interface IAutoIntExtension1 : IAutoIntPrimary1
     {
         new int? Auto { get; }
     }
 
-    public interface IAutoIntPrimary2 : IPoco, IHaveAutoProperty
+    public partial interface IAutoIntPrimary2 : IPoco, IHaveAutoProperty
     {
         new int? Auto { get; }
     }
-    public interface IAutoIntExtension2 : IAutoIntPrimary2
+    public partial interface IAutoIntExtension2 : IAutoIntPrimary2
     {
         new int Auto { get; }
     }
     #endregion
 
     #region Value type (anonymous record)
-    public interface IAutoAnonymousRecordPrimary1 : IPoco, IHaveAutoProperty
+    public partial interface IAutoAnonymousRecordPrimary1 : IPoco, IHaveAutoProperty
     {
         new ref (int A, string B) Auto { get; }
     }
-    public interface IAutoAnonymousRecordExtension1 : IAutoAnonymousRecordPrimary1
+    public partial interface IAutoAnonymousRecordExtension1 : IAutoAnonymousRecordPrimary1
     {
         // Record cannot be Abstract Read Only Property. Use object here.
         new object? Auto { get; }
     }
 
-    public interface IAutoAnonymousRecordPrimary2 : IPoco, IHaveAutoProperty
+    public partial interface IAutoAnonymousRecordPrimary2 : IPoco, IHaveAutoProperty
     {
         // Record cannot be Abstract Read Only Property. Use object here.
         new object? Auto { get; }
     }
-    public interface IAutoAnonymousRecordExtension2 : IAutoAnonymousRecordPrimary2
+    public partial interface IAutoAnonymousRecordExtension2 : IAutoAnonymousRecordPrimary2
     {
         new ref (int A, string B) Auto { get; }
     }
@@ -213,12 +213,12 @@ public class AbstractReadOnlyPropertyTests
         o.Auto.ShouldNotBeNull().ShouldBeOfType( tAutoProperty );
     }
 
-    public interface IInvalidAnonymousRecord : IPoco
+    public partial interface IInvalidAnonymousRecord : IPoco
     {
         (int A, int B) NoWay { get; }
     }
 
-    public interface IInvalidNamedRecord : IPoco
+    public partial interface IInvalidNamedRecord : IPoco
     {
         public record struct Rec( int A, int B );
         Rec NoWay { get; }
@@ -229,11 +229,11 @@ public class AbstractReadOnlyPropertyTests
     {
         object? Auto { get; }
     }
-    public interface IAutoIAbstract1 : IPoco, IHaveNullableAutoProperty
+    public partial interface IAutoIAbstract1 : IPoco, IHaveNullableAutoProperty
     {
         new IAbstractCommand? Auto { get; }
     }
-    public interface IAutoIAbstract2 : IPoco, IHaveNullableAutoProperty
+    public partial interface IAutoIAbstract2 : IPoco, IHaveNullableAutoProperty
     {
         new IPoco? Auto { get; }
     }
@@ -266,7 +266,7 @@ public class AbstractReadOnlyPropertyTests
     }
 
     [CKTypeDefiner]
-    public interface IHaveLotOfAbstractProperties : IPoco
+    public partial interface IHaveLotOfAbstractProperties : IPoco
     {
         object Object { get; }
         uint ValueType { get; }
@@ -278,7 +278,7 @@ public class AbstractReadOnlyPropertyTests
 
     // None of the properties are nullable.
     // This works because one can either instantiate a concrete type or find a default value for each of them.
-    public interface IImplementThem : IHaveLotOfAbstractProperties
+    public partial interface IImplementThem : IHaveLotOfAbstractProperties
     {
         new int Object { get; set; }
         new uint ValueType { get; set; }

@@ -11,9 +11,9 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.Poco.Exc.Json.Tests;
 
 [TestFixture]
-public class RecordAnonymousTests
+public partial class RecordAnonymousTests
 {
-    public interface IWithTuple : IPoco
+    public partial interface IWithTuple : IPoco
     {
         ref (string, int) Hop { get; }
     }
@@ -35,7 +35,7 @@ public class RecordAnonymousTests
         o2.Hop.ShouldBe( ("CodeGen!", 3712) );
     }
 
-    public interface IWithNullableTuple : IPoco
+    public partial interface IWithNullableTuple : IPoco
     {
         ref (string, int)? Hop { get; }
     }
@@ -63,7 +63,7 @@ public class RecordAnonymousTests
         o3.Hop.ShouldBeNull();
     }
 
-    public interface IWithCollections : IPoco
+    public partial interface IWithCollections : IPoco
     {
         IList<(string Name, int Power)> List { get; }
         IList<(string, int)?> ListN { get; }
@@ -116,7 +116,7 @@ public class RecordAnonymousTests
 
     public record struct Rec( List<(int A, Guid)> List, HashSet<(int, Guid B)> Set, Dictionary<string, (int, Guid)> Dic );
 
-    public interface IWithRecord : IPoco
+    public partial interface IWithRecord : IPoco
     {
         IList<Rec> Records { get; }
     }
@@ -147,7 +147,7 @@ public class RecordAnonymousTests
     }
     public record struct RecNullable( List<(int A, Guid)?> List, HashSet<(int, Guid B)?> Set, Dictionary<string, (int C, Guid D)?> Dic );
 
-    public interface IWithRecordNullable : IPoco
+    public partial interface IWithRecordNullable : IPoco
     {
         IList<RecNullable> Records { get; }
     }
@@ -177,7 +177,7 @@ public class RecordAnonymousTests
         JsonTestHelper.Roundtrip( directory, o );
     }
 
-    public interface IWithRecordWithPoco : IPoco
+    public partial interface IWithRecordWithPoco : IPoco
     {
         IList<(int, IWithRecord)> Recs { get; }
     }
@@ -199,7 +199,7 @@ public class RecordAnonymousTests
         JsonTestHelper.Roundtrip( directory, o );
     }
 
-    public interface IWithRecordWithNullablePoco : IPoco
+    public partial interface IWithRecordWithNullablePoco : IPoco
     {
         IList<(int, IWithRecord?)> Recs { get; }
     }

@@ -10,10 +10,10 @@ using static CK.Testing.MonitorTestHelper;
 
 namespace CK.StObj.Engine.Tests.Poco.AbstractImplTests;
 
-public class MultiListImplementationTests : CommonTypes
+public partial class MultiListImplementationTests : CommonTypes
 {
     [CKTypeDefiner]
-    public interface IWithList : IPoco
+    public partial interface IWithList : IPoco
     {
         object List { get; }
         // Abstract read-only property that enables to check that a
@@ -22,7 +22,7 @@ public class MultiListImplementationTests : CommonTypes
     }
 
     [CKTypeDefiner]
-    public interface IWithReadOnlyList : IPoco
+    public partial interface IWithReadOnlyList : IPoco
     {
         IReadOnlyList<IAbstractBase> List { get; }
         // Abstract read-only property that enables to check that a
@@ -30,25 +30,25 @@ public class MultiListImplementationTests : CommonTypes
         object ConcreteList { get; }
     }
 
-    public interface IPocoWithListOfPrimary : IPoco, IWithList
+    public partial interface IPocoWithListOfPrimary : IPoco, IWithList
     {
         new IList<IVerySimplePoco> List { get; }
         new List<IVerySimplePoco> ConcreteList { get; set; }
     }
 
-    public interface IPocoWithListOfSecondary : IPoco, IWithList, IWithReadOnlyList
+    public partial interface IPocoWithListOfSecondary : IPoco, IWithList, IWithReadOnlyList
     {
         new IList<ISecondaryVerySimplePoco> List { get; }
         new List<ISecondaryVerySimplePoco> ConcreteList { get; set; }
     }
 
-    public interface IPocoWithListOfOtherSecondary : IPoco, IWithList, IWithReadOnlyList
+    public partial interface IPocoWithListOfOtherSecondary : IPoco, IWithList, IWithReadOnlyList
     {
         new IList<IOtherSecondaryVerySimplePoco> List { get; }
         new List<IOtherSecondaryVerySimplePoco> ConcreteList { get; set; }
     }
 
-    public interface IPocoWithListOfAbstract : IPoco, IWithList, IWithReadOnlyList
+    public partial interface IPocoWithListOfAbstract : IPoco, IWithList, IWithReadOnlyList
     {
         new IList<IAbstract2> List { get; }
         new List<IAbstract2> ConcreteList { get; set; }
@@ -99,17 +99,17 @@ public class MultiListImplementationTests : CommonTypes
         }
     }
 
-    public interface IPocoWithListOfAbstractBase : IPoco
+    public partial interface IPocoWithListOfAbstractBase : IPoco
     {
         IList<IAbstractBase> List { get; }
     }
 
-    public interface IPocoWithListOfAbstract1 : IPoco
+    public partial interface IPocoWithListOfAbstract1 : IPoco
     {
         IList<IAbstract1> List { get; }
     }
 
-    public interface IPocoWithListOfClosed : IPoco
+    public partial interface IPocoWithListOfClosed : IPoco
     {
         IList<IClosed> List { get; }
     }
@@ -146,7 +146,7 @@ public class MultiListImplementationTests : CommonTypes
             .ShouldBeAssignableTo<IReadOnlyList<IClosedPoco>>();
     }
 
-    public interface IInvalid : IPocoWithListOfAbstractBase
+    public partial interface IInvalid : IPocoWithListOfAbstractBase
     {
         new IList<IAbstract1> List { get; }
     }

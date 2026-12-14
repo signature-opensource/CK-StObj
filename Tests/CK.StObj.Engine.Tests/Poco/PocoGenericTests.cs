@@ -13,18 +13,18 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Poco;
 
 [TestFixture]
-public class PocoGenericTests
+public partial class PocoGenericTests
 {
-    public interface IAmAmbiguous<T> : IPoco
+    public partial interface IAmAmbiguous<T> : IPoco
     {
         T Value { get; set; }
     }
 
-    public interface IWantAnInt : IAmAmbiguous<int>
+    public partial interface IWantAnInt : IAmAmbiguous<int>
     {
     }
 
-    public interface IWantAnObject : IAmAmbiguous<object>
+    public partial interface IWantAnObject : IAmAmbiguous<object>
     {
     }
 
@@ -35,9 +35,9 @@ public class PocoGenericTests
     }
 
     [CKTypeDefiner]
-    public interface IBuggy<T1, T2> : IPoco { }
+    public partial interface IBuggy<T1, T2> : IPoco { }
 
-    public interface IWillFail : IBuggy<string, int> { }
+    public partial interface IWillFail : IBuggy<string, int> { }
 
     [Test]
     public void generic_AbstractTypes_must_expose_the_parameter_type_property()
@@ -47,7 +47,7 @@ public class PocoGenericTests
             "Generic interface 'CK.StObj.Engine.Tests.Poco.PocoGenericTests.IBuggy<T1,T2>' must define '[AutoImplementationClaim] public static T2 T2Type => default!;' property. This is required for type analysis." );
     }
 
-    public interface ITopCommand : ICommand<object> { }
+    public partial interface ITopCommand : ICommand<object> { }
 
     [Test]
     public async Task generic_AbstractType_parameter_and_argument_Async()
@@ -78,7 +78,7 @@ public class PocoGenericTests
         tResult.Type.IsNullable.ShouldBeTrue( "Unfortunately..." );
     }
 
-    public interface IIntCommand : ITopCommand, ICommand<int> { }
+    public partial interface IIntCommand : ITopCommand, ICommand<int> { }
 
     [Test]
     public async Task MinimalAbstractTypes_considers_generic_parameter_covariance_Async()
@@ -131,16 +131,16 @@ public class PocoGenericTests
 
     // IS1Command can be a secondary interface because it exists a IPoco, the ITopCommand itself.
     // At this stage (without any other concrete Poco in the type system), ITopCommand is condemned to return another ITopCommand.
-    public interface IS1Command : ITopCommand, ICommand<IPoco> { }
+    public partial interface IS1Command : ITopCommand, ICommand<IPoco> { }
     // IS2 and IS3 bring a similar (more restricted) constraint.
-    public interface IS2Command : IS1Command, ICommand<ICrisPoco> { }
-    public interface IS3Command : IS2Command, ICommand<IAbstractCommand> { }
+    public partial interface IS2Command : IS1Command, ICommand<ICrisPoco> { }
+    public partial interface IS3Command : IS2Command, ICommand<IAbstractCommand> { }
     // IS4 states that ITopCommand must return a command that returns an object. Everything is fine: ITopCommand is a command
     // that returns an object.
-    public interface IS4Command : IS3Command, ICommand<ICommand<object>> { }
+    public partial interface IS4Command : IS3Command, ICommand<ICommand<object>> { }
     // IS5Command states that ITopCommand must return a command that returns a command that returns an object: this is the case
     // of ITopCommand. Everything is fine.
-    public interface IS5Command : IS4Command, ICommand<ICommand<ICommand<object>>> { }
+    public partial interface IS5Command : IS4Command, ICommand<ICommand<ICommand<object>>> { }
 
     [Test]
     public async Task commands_with_multiple_returns_Async()
@@ -194,8 +194,8 @@ public class PocoGenericTests
     // If we introduce a IS6NoWayCommand that states that ITopCommand should actually return an int, this fails because of
     // IS1Command (and the others).
     // There's no precedence rule of any kind that would allow a choice: the system is invalid.
-    public interface IS6NoWayCommand1 : IS1Command, ICommand<int> { }
-    public interface IS6NoWayCommand2 : IS5Command, ICommand<int> { }
+    public partial interface IS6NoWayCommand1 : IS1Command, ICommand<int> { }
+    public partial interface IS6NoWayCommand2 : IS5Command, ICommand<int> { }
 
     [Test]
     public async Task conflicting_commands_with_multiple_returns_Async()
@@ -225,7 +225,7 @@ public class PocoGenericTests
     }
 
     // Same if we want IS6 to return a ICommand<int>: it conflicts with IS5Command.
-    public interface IS6ExcludeIS5Command : ITopCommand, ICommand<ICommand<int>> { }
+    public partial interface IS6ExcludeIS5Command : ITopCommand, ICommand<ICommand<int>> { }
 
     // Now, what if we introduce IS6Command that states that ITopCommand must return a ICommand<ICommand<int>>. This
     // doesn't conflict with IS5. But there is an issue: there is no command in the type system that returns an int...
@@ -233,10 +233,10 @@ public class PocoGenericTests
     // doesn't seem to be a great idea: partial/incomplete systems as long as they don't expose contradictions are fine.
     // A better solution is to kindly "ignore" this unsolvable constraint: the ICommand<ICommand<ICommand<int>>> abstract
     // interface is marked ImplementationLess but the IS6 secondary poco exists and is taken into account.
-    public interface IS6Command : IS5Command, ICommand<ICommand<ICommand<int>>> { }
+    public partial interface IS6Command : IS5Command, ICommand<ICommand<ICommand<int>>> { }
 
     // If at least one command that returns an int exists in the Type System, then the command resolution fails.
-    public interface ICommandWithInt : ICommand<int> { }
+    public partial interface ICommandWithInt : ICommand<int> { }
 
     [Test]
     public async Task ImplementationLess_allows_partial_type_system_Async()
@@ -378,16 +378,16 @@ public class PocoGenericTests
     }
 
     [CKTypeSuperDefiner]
-    public interface IAbstractInput : ICrisPoco { }
+    public partial interface IAbstractInput : ICrisPoco { }
 
-    public interface IInput<in TInput> : IAbstractInput
+    public partial interface IInput<in TInput> : IAbstractInput
     {
         [AutoImplementationClaim]
         static public TInput TInputType => default!;
     }
 
-    public interface IIntInput : IInput<int> { }
-    public interface IObjectInput : IIntInput, IInput<object> { }
+    public partial interface IIntInput : IInput<int> { }
+    public partial interface IObjectInput : IIntInput, IInput<object> { }
 
     [Test]
     public async Task MinimalAbstractTypes_considers_generic_parameter_contravariance_Async()
@@ -436,13 +436,13 @@ public class PocoGenericTests
     }
 
     // IInput<int> is an ImplementationLess AbstractPoco: it has no implementation.
-    public interface IBaseInput : IInput<IInput<IInput<int>>> { }
-    public interface IExt1Input : IBaseInput, IInput<IInput<IInput<object>>> { }
-    public interface IExt2Input : IExt1Input, IInput<IInput<object>> { }
-    public interface IExt3Input : IExt2Input, IInput<IAbstractInput> { }
-    public interface IExt4Input : IExt3Input, IInput<ICrisPoco> { }
-    public interface IExt5Input : IExt4Input, IInput<IPoco> { }
-    public interface IExt6Input : IExt5Input, IInput<object> { }
+    public partial interface IBaseInput : IInput<IInput<IInput<int>>> { }
+    public partial interface IExt1Input : IBaseInput, IInput<IInput<IInput<object>>> { }
+    public partial interface IExt2Input : IExt1Input, IInput<IInput<object>> { }
+    public partial interface IExt3Input : IExt2Input, IInput<IAbstractInput> { }
+    public partial interface IExt4Input : IExt3Input, IInput<ICrisPoco> { }
+    public partial interface IExt5Input : IExt4Input, IInput<IPoco> { }
+    public partial interface IExt6Input : IExt5Input, IInput<object> { }
 
     [Test]
     public async Task MinimalAbstractTypes_considers_recurse_generic_parameter_contravariance_Async()

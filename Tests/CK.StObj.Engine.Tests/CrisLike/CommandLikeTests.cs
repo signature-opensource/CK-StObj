@@ -9,20 +9,20 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.CrisLike;
 
 [TestFixture]
-public class CommandLikeTests
+public partial class CommandLikeTests
 {
-    public interface IBase : ICommand { }
+    public partial interface IBase : ICommand { }
     [CKTypeDefiner]
-    public interface IRight : ICommand<int> { }
+    public partial interface IRight : ICommand<int> { }
     [CKTypeDefiner]
-    public interface IRight2 : IRight { }
+    public partial interface IRight2 : IRight { }
     [CKTypeDefiner]
-    public interface ILeft : ICommand<string> { }
+    public partial interface ILeft : ICommand<string> { }
     [CKTypeDefiner]
-    public interface ILeft2 : ILeft, ICommand<object> { }
+    public partial interface ILeft2 : ILeft, ICommand<object> { }
 
-    public interface IUnified1 : IBase, IRight2 { }
-    public interface IUnified2 : IBase, ILeft2 { }
+    public partial interface IUnified1 : IBase, IRight2 { }
+    public partial interface IUnified2 : IBase, ILeft2 { }
 
     [Test]
     public void secondaries_are_available()
@@ -73,7 +73,7 @@ public class CommandLikeTests
     }
 
 
-    public interface IResult : IPoco
+    public partial interface IResult : IPoco
     {
         int Val { get; set; }
     }
@@ -81,7 +81,7 @@ public class CommandLikeTests
     /// <summary>
     /// Extends the basic result with a <see cref="MoreVal"/>.
     /// </summary>
-    public interface IMoreResult : IResult
+    public partial interface IMoreResult : IResult
     {
         /// <summary>
         /// Gets or sets the More value.
@@ -89,20 +89,20 @@ public class CommandLikeTests
         int MoreVal { get; set; }
     }
 
-    public interface IAnotherResult : IResult
+    public partial interface IAnotherResult : IResult
     {
         int AnotherVal { get; set; }
     }
 
-    public interface IUnifiedResult : IMoreResult, IAnotherResult { }
+    public partial interface IUnifiedResult : IMoreResult, IAnotherResult { }
 
-    public interface ICommandWithPocoResult : ICommand<IResult> { }
+    public partial interface ICommandWithPocoResult : ICommand<IResult> { }
 
-    public interface ICommandWithMorePocoResult : ICommandWithPocoResult, ICommand<IMoreResult> { }
+    public partial interface ICommandWithMorePocoResult : ICommandWithPocoResult, ICommand<IMoreResult> { }
 
-    public interface ICommandWithAnotherPocoResult : ICommandWithPocoResult, ICommand<IAnotherResult> { }
+    public partial interface ICommandWithAnotherPocoResult : ICommandWithPocoResult, ICommand<IAnotherResult> { }
 
-    public interface ICommandUnifiedWithTheResult : ICommandWithMorePocoResult, ICommandWithAnotherPocoResult, ICommand<IUnifiedResult> { }
+    public partial interface ICommandUnifiedWithTheResult : ICommandWithMorePocoResult, ICommandWithAnotherPocoResult, ICommand<IUnifiedResult> { }
 
     [Test]
     public void multiple_command_result_resolution()

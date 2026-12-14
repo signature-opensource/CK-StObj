@@ -25,7 +25,7 @@ namespace CK.StObj.Engine.Tests.Poco
         int Power { get; set; }
     }
 
-    public interface IPocoFromBase : IAmNotAPocoButIAmPocoCompliant, IPoco
+    public partial interface IPocoFromBase : IAmNotAPocoButIAmPocoCompliant, IPoco
     {
     }
 

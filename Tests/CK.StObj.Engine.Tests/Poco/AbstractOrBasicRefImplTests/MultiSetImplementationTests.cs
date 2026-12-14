@@ -10,38 +10,38 @@ using static CK.Testing.MonitorTestHelper;
 
 namespace CK.StObj.Engine.Tests.Poco.AbstractImplTests;
 
-public class MultiSetImplementationTests : CommonTypes
+public partial class MultiSetImplementationTests : CommonTypes
 {
     [CKTypeDefiner]
-    public interface IWithSet : IPoco
+    public partial interface IWithSet : IPoco
     {
         object Set { get; }
     }
 
     [CKTypeDefiner]
-    public interface IWithReadOnlySet : IPoco
+    public partial interface IWithReadOnlySet : IPoco
     {
         IReadOnlySet<object> Set { get; }
     }
 
-    public interface IPocoWithSetOfString : IPoco, IWithSet
+    public partial interface IPocoWithSetOfString : IPoco, IWithSet
     {
         new ISet<string> Set { get; }
     }
 
-    public interface IPocoWithSetOfGuid : IPoco, IWithSet, IWithReadOnlySet
+    public partial interface IPocoWithSetOfGuid : IPoco, IWithSet, IWithReadOnlySet
     {
         new ISet<Guid> Set { get; }
     }
 
     public record struct ROCompliant( string Name, int Power );
 
-    public interface IPocoWithSetOfReadOnlyCompliantNamedRecord : IPoco, IWithSet, IWithReadOnlySet
+    public partial interface IPocoWithSetOfReadOnlyCompliantNamedRecord : IPoco, IWithSet, IWithReadOnlySet
     {
         new ISet<ROCompliant> Set { get; }
     }
 
-    public interface IPocoWithSetOfReadOnlyCompliantAnonymousRecord : IPoco, IWithSet, IWithReadOnlySet
+    public partial interface IPocoWithSetOfReadOnlyCompliantAnonymousRecord : IPoco, IWithSet, IWithReadOnlySet
     {
         new ISet<(string Name, Guid Id)> Set { get; }
     }
@@ -74,14 +74,14 @@ public class MultiSetImplementationTests : CommonTypes
     }
 
     [CKTypeDefiner]
-    public interface IAbstractBasicRefSets : IPoco
+    public partial interface IAbstractBasicRefSets : IPoco
     {
         IReadOnlySet<object> StringSet { get; }
         IReadOnlySet<object> ExtendedCultureInfoSet { get; }
         IReadOnlySet<object> NormalizedCultureInfoSet { get; }
     }
 
-    public interface IBasicRefSets : IAbstractBasicRefSets
+    public partial interface IBasicRefSets : IAbstractBasicRefSets
     {
         new ISet<string> StringSet { get; }
         new ISet<ExtendedCultureInfo> ExtendedCultureInfoSet { get; }

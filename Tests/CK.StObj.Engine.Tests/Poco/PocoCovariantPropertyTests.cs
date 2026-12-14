@@ -11,25 +11,25 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Poco;
 
 [TestFixture]
-public class PocoCovariantPropertyTests
+public partial class PocoCovariantPropertyTests
 {
     [CKTypeDefiner]
-    public interface IRootDefiner : IPoco
+    public partial interface IRootDefiner : IPoco
     {
         IReadOnlyList<ISubDefiner> Lines { get; }
     }
 
     [CKTypeDefiner]
-    public interface ISubDefiner : IPoco
+    public partial interface ISubDefiner : IPoco
     {
     }
 
-    public interface IActualRootA : IRootDefiner
+    public partial interface IActualRootA : IRootDefiner
     {
         new IList<IActualSubA> Lines { get; }
     }
 
-    public interface IActualSubA : ISubDefiner
+    public partial interface IActualSubA : ISubDefiner
     {
     }
 
@@ -48,7 +48,7 @@ public class PocoCovariantPropertyTests
         a.Lines.ShouldBeAssignableTo<IReadOnlyList<object>>();
     }
 
-    public interface IActualRootAConcrete : IRootDefiner
+    public partial interface IActualRootAConcrete : IRootDefiner
     {
         new List<IActualSubA> Lines { get; set; }
     }
@@ -69,12 +69,12 @@ public class PocoCovariantPropertyTests
     }
 
     [CKTypeDefiner]
-    public interface IMutableRootDefiner : IPoco
+    public partial interface IMutableRootDefiner : IPoco
     {
         IList<ISubDefiner> Lines { get; }
     }
 
-    public interface IInvalidActualRootConcrete : IMutableRootDefiner
+    public partial interface IInvalidActualRootConcrete : IMutableRootDefiner
     {
         new List<IActualSubA> Lines { get; set; }
     }

@@ -9,7 +9,7 @@ namespace CK.CrisLike;
 /// information.
 /// </summary>
 [ExternalName( "CrisResult" )]
-public interface ICrisResult : IPoco
+public partial interface ICrisResult : IPoco
 {
     /// <summary>
     /// Gets or sets the <see cref="VESACode"/>.

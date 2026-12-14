@@ -17,12 +17,12 @@ namespace CK.Poco.Exc.Json.Tests.CrisLike;
 /// not in the "AllExchangeable" one.
 /// </summary>
 [NotExchangeable]
-public interface ILocalOnlyCommand : IPoco
+public partial interface ILocalOnlyCommand : IPoco
 {
     string Name { get; set; }
 }
 
-public interface IAnyHolder : IPoco
+public partial interface IAnyHolder : IPoco
 {
     object? Any { get; set; }
 }

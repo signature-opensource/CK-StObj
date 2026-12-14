@@ -34,7 +34,7 @@ public record struct Data( LocalOnlyData LocalOnly,
                            double Ratio,
                            MemoryOnlyData MemoryOnly );
 
-public interface IThing : IPoco
+public partial interface IThing : IPoco
 {
     ref Data Data { get; }
 
@@ -49,7 +49,7 @@ public interface IThing : IPoco
 
 public record struct MoreData( ExtendedCultureInfo CultureExt );
 
-public interface IThingMore : IThing
+public partial interface IThingMore : IThing
 {
     ref MoreData MoreData { get; }
 
@@ -58,7 +58,7 @@ public interface IThingMore : IThing
     byte[] Raw { get; set; }
 }
 
-public interface IDualThingCreateCommand : ICommandAuthDeviceId
+public partial interface IDualThingCreateCommand : ICommandAuthDeviceId
 {
     IThing T1 { get; set; }
 
@@ -66,7 +66,7 @@ public interface IDualThingCreateCommand : ICommandAuthDeviceId
 }
 
 [TestFixture]
-public class ExchangeableSetTests
+public partial class ExchangeableSetTests
 {
     static IThingMore CreateThing( PocoDirectory d )
     {
@@ -125,7 +125,7 @@ public class ExchangeableSetTests
 
     public record struct SafeData( LocalOnlyData LocalOnly, MemoryOnlyData MemoryOnly );
 
-    public interface ICannotBeSpoofed : IPoco
+    public partial interface ICannotBeSpoofed : IPoco
     {
         ref SafeData SafeData { get; }
         ref LocalOnlyData LocalOnly { get; }
@@ -173,7 +173,7 @@ public class ExchangeableSetTests
         r2.IAmHere.ShouldBe( -5 );
     }
 
-    public interface ICannotBeSpoofed2 : IPoco
+    public partial interface ICannotBeSpoofed2 : IPoco
     {
         ref (MemoryOnlyData, LocalOnlyData Local) SafeData { get; }
         IList<(MemoryOnlyData Memory, LocalOnlyData)> More { get; }
@@ -222,7 +222,7 @@ public class ExchangeableSetTests
         r2.More.Count.ShouldBe( 0, "The List itself is excluded from the type set!" );
     }
 
-    public interface IMixedAnonymousRecords : IPoco
+    public partial interface IMixedAnonymousRecords : IPoco
     {
         ref (string Name, LocalOnlyData Local) Mixed { get; }
     }

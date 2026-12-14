@@ -9,6 +9,6 @@ namespace CK.CrisLike;
 /// (or <see cref="AuthLevel.Critical"/>).
 /// </summary>
 [CKTypeDefiner]
-public interface ICommandAuthNormal : ICommandAuthUnsafe
+public partial interface ICommandAuthNormal : ICommandAuthUnsafe
 {
 }

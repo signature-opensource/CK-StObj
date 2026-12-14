@@ -7,7 +7,7 @@ namespace CK.CrisLike;
 /// Simple model for errors: a list of strings.
 /// </summary>
 [ExternalName( "CrisResultError" )]
-public interface ICrisResultError : IPoco
+public partial interface ICrisResultError : IPoco
 {
     /// <summary>
     /// Gets the list of error strings.

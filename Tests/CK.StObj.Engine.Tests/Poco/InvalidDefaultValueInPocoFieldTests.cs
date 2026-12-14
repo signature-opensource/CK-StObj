@@ -6,39 +6,39 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Poco;
 
 [TestFixture]
-public class InvalidDefaultValueInPocoFieldTests
+public partial class InvalidDefaultValueInPocoFieldTests
 {
-    public interface ISomePoco : IPoco
+    public partial interface ISomePoco : IPoco
     {
     }
 
-    public interface IInvalidObject1 : IPoco
+    public partial interface IInvalidObject1 : IPoco
     {
         ref (int Ok, UserMessage NoWay) P { get; }
     }
 
-    public interface IInvalidObject2 : IPoco
+    public partial interface IInvalidObject2 : IPoco
     {
         ref (int Ok, (UserMessage NoWay, string Works) Sub) P { get; }
     }
 
     public record struct Thing( int Ok, (UserMessage NoWay, string Works) Sub );
 
-    public interface IInvalidObject3 : IPoco
+    public partial interface IInvalidObject3 : IPoco
     {
         ref Thing P { get; }
     }
 
     public record struct Intermediate( int Ok, Thing Inner );
 
-    public interface IInvalidObject4 : IPoco
+    public partial interface IInvalidObject4 : IPoco
     {
         ref (Intermediate Intermediate, int Power) P { get; }
     }
 
     public record struct JustForFun( int Ok, (Intermediate Intermediate, string Name) Another );
 
-    public interface IInvalidObject5 : IPoco
+    public partial interface IInvalidObject5 : IPoco
     {
         ref JustForFun P { get; }
     }

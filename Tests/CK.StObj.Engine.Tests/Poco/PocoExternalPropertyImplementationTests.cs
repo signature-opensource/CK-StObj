@@ -10,10 +10,10 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Poco;
 
 [TestFixture]
-public class PocoExternalPropertyImplementationTests
+public partial class PocoExternalPropertyImplementationTests
 {
 
-    public interface IPocoWithSpecialProperty : IPoco
+    public partial interface IPocoWithSpecialProperty : IPoco
     {
         [AutoImplementationClaim]
         int GlobalSequence { get; }

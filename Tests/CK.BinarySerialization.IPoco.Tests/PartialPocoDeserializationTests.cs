@@ -23,9 +23,9 @@ namespace CK.BinarySerialization.Poco.Tests;
 /// </para>
 /// </summary>
 [TestFixture]
-public class PartialPocoDeserializationTests
+public partial class PartialPocoDeserializationTests
 {
-    public interface ITestPoco : IPoco
+    public partial interface ITestPoco : IPoco
     {
         [DefaultValue( "" )]
         string Data { get; set; }

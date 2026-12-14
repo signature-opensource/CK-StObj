@@ -8,6 +8,6 @@ namespace CK.StObj.Engine.Tests.CrisLike;
 /// be used.
 /// </summary>
 [CKTypeSuperDefiner]
-public interface IAbstractCommand : ICrisPoco
+public partial interface IAbstractCommand : ICrisPoco
 {
 }

@@ -12,15 +12,15 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Poco;
 
 [TestFixture]
-public class PocoCloneAndCreateTests
+public partial class PocoCloneAndCreateTests
 {
-    public interface IItem : IPoco
+    public partial interface IItem : IPoco
     {
         string Name { get; set; }
         IList<int> Values { get; }
     }
 
-    public interface IBigOne : IPoco
+    public partial interface IBigOne : IPoco
     {
         int Power { get; set; }
         string? Text { get; set; }
@@ -132,23 +132,23 @@ public class PocoCloneAndCreateTests
     }
 
     [CKTypeDefiner]
-    public interface IOwnerPart : IPoco
+    public partial interface IOwnerPart : IPoco
     {
         string Name { get; set; }
     }
 
-    public interface IOwnerA : IOwnerPart
+    public partial interface IOwnerA : IOwnerPart
     {
         int A { get; set; }
     }
 
-    public interface IOwnerB : IOwnerPart
+    public partial interface IOwnerB : IOwnerPart
     {
         int B { get; set; }
     }
 
     [CKTypeDefiner]
-    public interface IDocumentPart : IPoco
+    public partial interface IDocumentPart : IPoco
     {
         string Title { get; set; }
         int? Rank { get; set; }
@@ -159,7 +159,7 @@ public class PocoCloneAndCreateTests
         ref (int Version, string Tag) Info { get; }
     }
 
-    public interface IDocumentA : IDocumentPart
+    public partial interface IDocumentA : IDocumentPart
     {
         new IOwnerA Owner { get; }
         new IList<IOwnerA> Readers { get; }
@@ -168,7 +168,7 @@ public class PocoCloneAndCreateTests
         int SameName { get; set; }
     }
 
-    public interface IDocumentB : IDocumentPart
+    public partial interface IDocumentB : IDocumentPart
     {
         new IOwnerB Owner { get; }
         new IList<IOwnerB> Readers { get; }

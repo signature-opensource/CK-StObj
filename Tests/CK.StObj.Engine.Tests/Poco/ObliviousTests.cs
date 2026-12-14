@@ -11,10 +11,10 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Poco;
 
 [TestFixture]
-public class ObliviousTests
+public partial class ObliviousTests
 {
     [ExternalName( "ExternalNameForVerySimplePoco" )]
-    public interface IVerySimplePoco : IPoco
+    public partial interface IVerySimplePoco : IPoco
     {
         int Value { get; set; }
     }
@@ -22,7 +22,7 @@ public class ObliviousTests
     // We need (at least) a secondary IPoco to test the CK.GRSupport.PocoList_*_CK adapter.
     // For list, when there's only the primary, we use the List<primary> that is enough because
     // IReadOnlyList is covariant and there's no list implementation to adapt.
-    public interface ISecondaryVerySimplePoco : IVerySimplePoco
+    public partial interface ISecondaryVerySimplePoco : IVerySimplePoco
     {
     }
 
@@ -38,7 +38,7 @@ public class ObliviousTests
     public List<ISecondaryVerySimplePoco> ListSecPR = null!;
     public List<ISecondaryVerySimplePoco?> ListSecPNR = null!;// Oblivious
 
-    public interface IProperListDefinition : IPoco
+    public partial interface IProperListDefinition : IPoco
     {
         IList<int?> IListNV { get; }
         IList<int> IListV { get; }
@@ -364,7 +364,7 @@ public class ObliviousTests
     public Dictionary<int, IVerySimplePoco?> DicPNR = null!;
 
 
-    public interface IProperDictionaryDefinition : IPoco
+    public partial interface IProperDictionaryDefinition : IPoco
     {
         IDictionary<string, int?> IDicNV { get; }
         IDictionary<string, int> IDicV { get; }

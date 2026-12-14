@@ -17,7 +17,7 @@ namespace CK.Poco.Exc.Json.Tests;
 public partial class BasicTypeTests
 {
     [ExternalName( "BasicTypes" )]
-    public interface IAllBasicTypes : IPoco
+    public partial interface IAllBasicTypes : IPoco
     {
         bool PBool { get; set; }
         byte PByte { get; set; }
@@ -93,7 +93,7 @@ public partial class BasicTypeTests
     }
 
     [ExternalName( "NullableBasicTypes" )]
-    public interface IAllNullableBasicTypes : IPoco
+    public partial interface IAllNullableBasicTypes : IPoco
     {
         byte? PByte { get; set; }
         sbyte? PSByte { get; set; }
@@ -173,7 +173,7 @@ public partial class BasicTypeTests
         nMin2.ShouldBeEquivalentTo( nMin );
     }
 
-    public interface IWithNonNullables : IPoco
+    public partial interface IWithNonNullables : IPoco
     {
         string Name { get; set; }
         int Count { get; set; }
@@ -199,7 +199,7 @@ public partial class BasicTypeTests
 
     public enum ByteCode : byte { Zero, One, Two }
 
-    public interface IWithIntegers : IPoco
+    public partial interface IWithIntegers : IPoco
     {
         int Count { get; set; }
         byte Small { get; set; }

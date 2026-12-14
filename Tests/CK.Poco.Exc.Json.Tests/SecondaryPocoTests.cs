@@ -11,17 +11,17 @@ namespace CK.Poco.Exc.Json.Tests;
 [TestFixture]
 public partial class SecondaryPocoTests
 {
-    public interface IBasic : IPoco
+    public partial interface IBasic : IPoco
     {
         int Power { get; set; }
     }
 
-    public interface ISecondary : IBasic
+    public partial interface ISecondary : IBasic
     {
         string Name { get; set; }
     }
 
-    public interface IWithSecondaryProperty : IPoco
+    public partial interface IWithSecondaryProperty : IPoco
     {
         /// <summary>
         /// Unitialized because nullable.
@@ -65,12 +65,12 @@ public partial class SecondaryPocoTests
         JsonTestHelper.Roundtrip( directory, holder );
     }
 
-    public interface IOtherSecondary : IBasic
+    public partial interface IOtherSecondary : IBasic
     {
         string Id { get; set; }
     }
 
-    public interface IWithCollections : IPoco
+    public partial interface IWithCollections : IPoco
     {
         IList<ISecondary> List1 { get; }
         List<ISecondary> ConcreteList1 { get; set; }

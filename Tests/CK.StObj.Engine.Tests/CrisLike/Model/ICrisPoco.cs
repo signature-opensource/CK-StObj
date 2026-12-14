@@ -3,7 +3,7 @@ using CK.Core;
 namespace CK.StObj.Engine.Tests.CrisLike;
 
 [CKTypeSuperDefiner]
-public interface ICrisPoco : IPoco
+public partial interface ICrisPoco : IPoco
 {
     /// <summary>
     /// Gets the <see cref="ICrisPocoModel"/> that describes this command.

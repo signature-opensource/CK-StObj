@@ -9,9 +9,9 @@ namespace CK.StObj.Engine.Tests.Poco;
 
 
 [TestFixture]
-public class RecursivePocoTests
+public partial class RecursivePocoTests
 {
-    public interface IDirectError : IPoco
+    public partial interface IDirectError : IPoco
     {
         IDirectError Pouf { get; }
     }
@@ -22,7 +22,7 @@ public class RecursivePocoTests
         TestHelper.GetFailedCollectorResult( [typeof( IDirectError )], "Detected an instantiation cycle in Poco:" );
     }
 
-    public interface IDirectErrorWithSetter : IPoco
+    public partial interface IDirectErrorWithSetter : IPoco
     {
         IDirectErrorWithSetter Pouf { get; set; }
     }
@@ -33,12 +33,12 @@ public class RecursivePocoTests
         TestHelper.GetFailedCollectorResult( [typeof( IDirectErrorWithSetter )], "Detected an instantiation cycle in Poco:" );
     }
 
-    public interface ICycleError : IPoco
+    public partial interface ICycleError : IPoco
     {
         ICycleError1 Pouf1 { get; }
     }
 
-    public interface ICycleError1 : IPoco
+    public partial interface ICycleError1 : IPoco
     {
         ICycleError Pouf { get; }
     }
@@ -49,12 +49,12 @@ public class RecursivePocoTests
         TestHelper.GetFailedCollectorResult( [typeof( ICycleError ), typeof( ICycleError1 )], "Detected an instantiation cycle in Poco:" );
     }
 
-    public interface ICycleErrorWithSetter : IPoco
+    public partial interface ICycleErrorWithSetter : IPoco
     {
         ICycleErrorWithSetter1 Pouf1 { get; set; }
     }
 
-    public interface ICycleErrorWithSetter1 : IPoco
+    public partial interface ICycleErrorWithSetter1 : IPoco
     {
         ICycleErrorWithSetter Pouf { get; set; }
     }
@@ -65,14 +65,14 @@ public class RecursivePocoTests
         TestHelper.GetFailedCollectorResult( [typeof( ICycleErrorWithSetter ), typeof( ICycleErrorWithSetter1 )], "Detected an instantiation cycle in Poco:" );
     }
 
-    public interface ICommandOne : IPoco
+    public partial interface ICommandOne : IPoco
     {
         string Name { get; set; }
 
         ICommandTwo Friend { get; }
     }
 
-    public interface ICommandTwo : IPoco
+    public partial interface ICommandTwo : IPoco
     {
         int Age { get; set; }
 
@@ -81,7 +81,7 @@ public class RecursivePocoTests
         ICommandThree FriendThree { get; set; }
     }
 
-    public interface ICommandThree : IPoco
+    public partial interface ICommandThree : IPoco
     {
         int Age { get; set; }
     }
@@ -97,22 +97,22 @@ public class RecursivePocoTests
             """ );
     }
 
-    public interface ICycleErrorA : IPoco
+    public partial interface ICycleErrorA : IPoco
     {
         ICycleErrorB PoufB { get; }
     }
 
-    public interface ICycleErrorB : IPoco
+    public partial interface ICycleErrorB : IPoco
     {
         ICycleErrorC PoufC { get; }
     }
 
-    public interface ICycleErrorC : IPoco
+    public partial interface ICycleErrorC : IPoco
     {
         ICycleErrorD PoufD { get; }
     }
 
-    public interface ICycleErrorD : IPoco
+    public partial interface ICycleErrorD : IPoco
     {
         ICycleErrorA PoufA { get; }
     }
@@ -123,12 +123,12 @@ public class RecursivePocoTests
         TestHelper.GetFailedCollectorResult( [typeof( ICycleErrorA ), typeof( ICycleErrorB ), typeof( ICycleErrorC ), typeof( ICycleErrorD )], "Detected an instantiation cycle in Poco:" );
     }
 
-    public interface ICycleErrorConsumerIntermediate : IPoco
+    public partial interface ICycleErrorConsumerIntermediate : IPoco
     {
         ICycleErrorB C { get; }
     }
 
-    public interface ICycleErrorConsumer : IPoco
+    public partial interface ICycleErrorConsumer : IPoco
     {
         ICycleErrorConsumerIntermediate C { get; }
     }
@@ -147,11 +147,11 @@ public class RecursivePocoTests
         TestHelper.GetFailedCollectorResult( types, "Detected an instantiation cycle in Poco:" );
     }
 
-    public interface IDirectErrorPrimary : IPoco
+    public partial interface IDirectErrorPrimary : IPoco
     {
     }
 
-    public interface IDirectErrorSecondary : IDirectErrorPrimary
+    public partial interface IDirectErrorSecondary : IDirectErrorPrimary
     {
         IDirectErrorSecondary Pouf { get; set; }
     }
@@ -163,7 +163,7 @@ public class RecursivePocoTests
     }
 
     #region Real life case that exhibited a stupid bug in initialization cycle detection (PocoCycleAndDefaultVisitor).
-    public interface IPocoAuthenticationInfo : IPoco
+    public partial interface IPocoAuthenticationInfo : IPoco
     {
         IPocoUserInfo User { get; }
         IPocoUserInfo UnsafeUser { get; }
@@ -173,7 +173,7 @@ public class RecursivePocoTests
         DateTime? CriticalExpires { get; set; }
     }
 
-    public interface IPocoUserInfo : IPoco
+    public partial interface IPocoUserInfo : IPoco
     {
         string UserName { get; set; }
         int UserId { get; set; }
