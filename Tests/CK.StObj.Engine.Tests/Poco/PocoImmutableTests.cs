@@ -78,4 +78,55 @@ public partial class PocoImmutableTests
         i.Values.ShouldBe( [1, 2] );
         ((IImmutablePoco)i).ToMutable().ShouldBeAssignableTo<IBasicMore>();
     }
+
+    [CKTypeDefiner]
+    public partial interface INamed : IPoco
+    {
+        string Name { get; set; }
+    }
+
+    public partial interface IItem : INamed
+    {
+    }
+
+    public partial interface IHolder : IPoco
+    {
+        IItem Item { get; }
+        IItem? Optional { get; set; }
+        INamed? Named { get; set; }
+        IItem? Same1 { get; set; }
+        IItem? Same2 { get; set; }
+    }
+
+    [Test]
+    public async Task ToImmutable_converts_the_Poco_properties_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( IItem ), typeof( IHolder ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+
+        var shared = d.Create<IItem>( x => x.Name = "Shared" );
+        var o = d.Create<IHolder>( h =>
+        {
+            h.Item.Name = "Item";
+            h.Named = d.Create<IItem>( x => x.Name = "Named" );
+            h.Same1 = shared;
+            h.Same2 = shared;
+        } );
+        IImmutableHolder i = o.ToImmutable();
+        i.Item.Name.ShouldBe( "Item" );
+        i.Optional.ShouldBeNull();
+        i.Named.ShouldBeAssignableTo<IImmutableItem>().Name.ShouldBe( "Named" );
+        i.Same1!.Name.ShouldBe( "Shared" );
+        i.Same1.ShouldNotBeSameAs( i.Same2 );
+        o.Item.Name = "Changed";
+        i.Item.Name.ShouldBe( "Item" );
+        ((INamed)o.Item).ToImmutable().ShouldBeAssignableTo<IImmutableNamed>();
+
+        IHolder m = i.ToMutable();
+        m.Item.Name.ShouldBe( "Item" );
+        m.Named.ShouldBeAssignableTo<IItem>().Name.ShouldBe( "Named" );
+        m.Optional.ShouldBeNull();
+    }
 }

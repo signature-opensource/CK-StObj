@@ -40,19 +40,35 @@ sealed partial class PocoCopyGenerator
     /// <summary>
     /// Gets the C# type of the read-only form of a value of type <paramref name="t"/>.
     /// </summary>
-    static string ImmutableTypeName( IPocoType t ) => t.ImplTypeName;
+    static string ImmutableTypeName( IPocoType t ) => Normalize( t ) switch
+    {
+        IPrimaryPocoType p => ImmutableClassName( p ),
+        IAbstractPocoType a => GetTwin( a.Type )!.ToCSharpName(),
+        _ => t.ImplTypeName
+    };
 
     /// <summary>
     /// Gets the expression that converts <paramref name="expr"/> of type <paramref name="t"/> to its read-only form.
     /// The expression is evaluated once.
     /// </summary>
-    string ToImmutable( IPocoType t, string expr ) => Clone( t, expr );
+    string ToImmutable( IPocoType t, string expr ) => Normalize( t ) switch
+    {
+        IPrimaryPocoType p => $"(({p.ImplTypeName}){expr})?.ToImmutable_CK()",
+        // Virtual: the family of the value knows its read-only class.
+        IAbstractPocoType => $"{expr}?.ToImmutable()",
+        _ => Clone( t, expr )
+    };
 
     /// <summary>
     /// Gets the expression that converts <paramref name="expr"/>, the read-only form of a value of type
     /// <paramref name="t"/>, to a new mutable value. The expression is evaluated once.
     /// </summary>
-    string ToMutable( IPocoType t, string expr ) => Clone( t, expr );
+    string ToMutable( IPocoType t, string expr ) => Normalize( t ) switch
+    {
+        IPrimaryPocoType => $"{expr}?.ToMutable_CK()",
+        IAbstractPocoType => $"{expr}?.ToMutable()",
+        _ => Clone( t, expr )
+    };
 
     void GenerateImmutableClass( IPrimaryPocoType p )
     {
@@ -69,9 +85,10 @@ sealed partial class PocoCopyGenerator
             var twin = GetTwin( i );
             if( twin != null )
             {
-                tB.Append( twin.ToCSharpName() ).Space().Append( i.ToCSharpName() ).Append( ".ToImmutable() => new Immutable_CK( this );" ).NewLine();
+                tB.Append( twin.ToCSharpName() ).Space().Append( i.ToCSharpName() ).Append( ".ToImmutable() => ToImmutable_CK();" ).NewLine();
             }
         }
+        tB.Append( "internal Immutable_CK ToImmutable_CK() => new Immutable_CK( this );" ).NewLine();
         tB.Append( "internal " ).Append( tB.Name ).Append( "( Immutable_CK o ) : this()" )
           .OpenBlock();
         foreach( var f in p.Fields )
