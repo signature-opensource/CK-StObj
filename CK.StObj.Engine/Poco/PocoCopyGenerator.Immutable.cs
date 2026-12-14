@@ -287,15 +287,19 @@ sealed partial class PocoCopyGenerator
         tRO.Definition.BaseTypes.AddRange( twins.Select( t => new ExtendedTypeName( t.ToCSharpName() ) ) );
         foreach( var f in p.Fields )
         {
-            tRO.Append( "internal readonly " ).Append( ImmutableTypeName( f.Type ) ).Space().Append( f.PrivateFieldName ).Append( ";" ).NewLine();
+            // An abstract read-only field keeps its default value forever: an immutable basic value or null.
+            var tF = f.FieldAccess == PocoFieldAccessKind.AbstractReadOnly ? f.Type.ImplTypeName : ImmutableTypeName( f.Type );
+            tRO.Append( "internal readonly " ).Append( tF ).Space().Append( f.PrivateFieldName ).Append( ";" ).NewLine();
         }
         tRO.Append( "internal Immutable_CK( " ).Append( p.ImplTypeName ).Append( " o )" )
            .OpenBlock();
         foreach( var f in p.Fields )
         {
-            // An abstract read-only field keeps its default value forever.
-            if( f.FieldAccess == PocoFieldAccessKind.AbstractReadOnly ) continue;
-            tRO.Append( f.PrivateFieldName ).Append( " = " ).Append( ToImmutable( f.Type, "o." + f.PrivateFieldName ) ).Append( ";" ).NewLine();
+            tRO.Append( f.PrivateFieldName ).Append( " = " )
+               .Append( f.FieldAccess == PocoFieldAccessKind.AbstractReadOnly
+                            ? "o." + f.PrivateFieldName
+                            : ToImmutable( f.Type, "o." + f.PrivateFieldName ) )
+               .Append( ";" ).NewLine();
         }
         tRO.CloseBlock();
 
@@ -318,6 +322,12 @@ sealed partial class PocoCopyGenerator
             {
                 tRO.Append( GetTypeName( prop ) ).Space().Append( twinName ).Append( "." ).Append( prop.Name ).Append( " => " );
                 var f = p.Fields.FirstOrDefault( f => f.Name == prop.Name );
+                if( f != null && f.FieldAccess == PocoFieldAccessKind.AbstractReadOnly )
+                {
+                    // Its default value is null when the twin's type differs (an abstract type of Pocos).
+                    tRO.Append( prop.PropertyType.IsAssignableFrom( f.Type.Type ) ? f.PrivateFieldName : "default" ).Append( ";" ).NewLine();
+                    continue;
+                }
                 if( f != null )
                 {
                     // The twin generator doesn't map IPoco: such a view gets the mutable form, a fresh copy at each read.

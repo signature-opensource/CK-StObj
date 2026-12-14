@@ -405,4 +405,29 @@ public partial class PocoImmutableTests
         back.ItemArray.ShouldNotBeSameAs( o.ItemArray );
         back.ItemArray[0].ShouldNotBeSameAs( o.ItemArray[0] );
     }
+
+    public partial interface IWithAbstractReadOnly : IPoco
+    {
+        int Power { get; set; }
+        string Name { get; }
+        IReadOnlyDictionary<string, IItem>? Map { get; }
+        IReadOnlyList<IPoco>? Pocos { get; }
+    }
+
+    [Test]
+    public async Task abstract_read_only_fields_keep_their_default_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( IItem ), typeof( IWithAbstractReadOnly ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+
+        var o = d.Create<IWithAbstractReadOnly>( w => w.Power = 3 );
+        IImmutableWithAbstractReadOnly i = o.ToImmutable();
+        i.Power.ShouldBe( 3 );
+        i.Name.ShouldBe( o.Name );
+        i.Map.ShouldBeNull();
+        i.Pocos.ShouldBeNull();
+        i.ToMutable().Name.ShouldBe( o.Name );
+    }
 }
