@@ -46,12 +46,49 @@ sealed partial class PocoCopyGenerator
         IAbstractPocoType a => GetTwin( a.Type )!.ToCSharpName(),
         ICollectionPocoType { Kind: PocoTypeKind.List } c when Changes( c ) => $"System.Collections.Generic.List<{ImmutableTypeName( c.ItemTypes[0] )}>",
         ICollectionPocoType { Kind: PocoTypeKind.Array } c when Changes( c ) => $"{ImmutableTypeName( c.ItemTypes[0] )}[]",
-        // IReadOnlyDictionary is not covariant: the values are typed as the twin declares them.
-        ICollectionPocoType { Kind: PocoTypeKind.Dictionary } c when Changes( c ) => $"System.Collections.Generic.Dictionary<{c.ItemTypes[0].ImplTypeName},{TwinTypeName( c.ItemTypes[1] )}>",
+        // IReadOnlyDictionary is not covariant: a dictionary of Pocos is a support class that exposes every view the
+        // twins can declare; other values are typed as the twin declares them.
+        ICollectionPocoType { Kind: PocoTypeKind.Dictionary } c when Changes( c ) => HasViews( c )
+                                                                                        ? $"{_copier}.D_{c.Index}"
+                                                                                        : $"System.Collections.Generic.Dictionary<{c.ItemTypes[0].ImplTypeName},{TwinTypeName( c.ItemTypes[1] )}>",
         // A value tuple is not covariant: the elements are typed as the twin declares them.
         IRecordPocoType r when Changes( r ) => TwinTypeName( t ),
         _ => t.ImplTypeName
     };
+
+    static bool HasViews( ICollectionPocoType dictionary ) => Normalize( dictionary.ItemTypes[1] ) is IPrimaryPocoType or IAbstractPocoType;
+
+    /// <summary>
+    /// Writes the <c>D_i</c> read-only dictionary of Pocos: a Dictionary of the read-only class (or of the twin of an
+    /// abstract Poco) that is also the IReadOnlyDictionary of every twin of the family, of its abstractions and of object.
+    /// The views are written by the same code as the mutable PocoDictionary_N_CK.
+    /// </summary>
+    void GenerateImmutableDictionary( ICollectionPocoType d )
+    {
+        var k = d.ItemTypes[0].ImplTypeName;
+        var value = Normalize( d.ItemTypes[1] );
+        string actual;
+        IEnumerable<IPocoType> sources;
+        if( value is IPrimaryPocoType p )
+        {
+            actual = ImmutableClassName( p );
+            sources = p.SecondaryTypes.Prepend<IPocoType>( p ).Concat( p.AbstractTypes );
+        }
+        else
+        {
+            actual = GetTwin( value.Type )!.ToCSharpName();
+            sources = ((IAbstractPocoType)value).AllGeneralizations;
+        }
+        var t = _copierType.CreateType( $"internal sealed class D_{d.Index} : System.Collections.Generic.Dictionary<{k},{actual}>" );
+        PocoDirectoryImpl.AppendTGV( t, k );
+        foreach( var view in sources.Select( s => GetTwin( s.Type )?.ToCSharpName() )
+                                    .Where( n => n != null && n != actual )
+                                    .Distinct()
+                                    .Append( "object" ) )
+        {
+            PocoDirectoryImpl.AppendIReadOnlyDictionary( t, k, view!, actual );
+        }
+    }
 
     /// <summary>
     /// Gets the C# type that the twin declares for a value of type <paramref name="t"/> (the mapping of the
@@ -128,6 +165,11 @@ sealed partial class PocoCopyGenerator
     {
         var c = _copierType;
         bool toImmutable = kind[0] == 'I';
+        // I_i and M_i of a type are always requested together: the support class comes with I_i.
+        if( kind == "I" && n is ICollectionPocoType { Kind: PocoTypeKind.Dictionary } dv && HasViews( dv ) )
+        {
+            GenerateImmutableDictionary( dv );
+        }
         string tMutable = n.ImplTypeName;
         string tImmutable = ImmutableTypeName( n );
         string source = toImmutable ? tMutable : tImmutable;

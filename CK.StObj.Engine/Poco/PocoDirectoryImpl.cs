@@ -564,6 +564,14 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
     static ITypeScope CreateDictionaryType( INamespaceScope ns, IPocoRequiredSupportType dic, string k, string actualTypeName )
     {
         var typeScope = ns.CreateType( $"sealed class {dic.TypeName} : Dictionary<{k},{actualTypeName}>" );
+        AppendTGV( typeScope, k );
+        typeScope.Append( "public bool IsReadOnly => false;" ).NewLine();
+        return typeScope;
+    }
+
+    // Also used by the read-only dictionaries of the PocoCopyGenerator.
+    internal static void AppendTGV( ITypeScope typeScope, string k )
+    {
         typeScope.Append( "bool TGV<TOut>( " ).Append( k ).Append( " key, out TOut? value ) where TOut : class" )
                  .OpenBlock()
                  .Append( """
@@ -575,9 +583,7 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
                         value = null;
                         return false;
                         """ )
-                 .CloseBlock()
-                 .Append( "public bool IsReadOnly => false;" ).NewLine();
-        return typeScope;
+                 .CloseBlock();
     }
 
     static void AppendIReadOnlyDictionarySupport( string pocoClassName,
@@ -597,7 +603,7 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
         }
     }
 
-    static void AppendIReadOnlyDictionary( ITypeScope t, string k, string abstractTypeName, string actualTypeName )
+    internal static void AppendIReadOnlyDictionary( ITypeScope t, string k, string abstractTypeName, string actualTypeName )
     {
         t.Definition.BaseTypes.Add( new ExtendedTypeName( $"IReadOnlyDictionary<{k},{abstractTypeName}>" ) );
         t.Append( abstractTypeName ).Append( " IReadOnlyDictionary<" ).Append( k ).Append( ", " ).Append( abstractTypeName ).Append( ">.this[" ).Append( k ).Append( " key] => this[key];" ).NewLine();
