@@ -32,7 +32,7 @@ public static partial class CKEngine
     /// of its Apps before running the engine): reused when the BinPaths didn't change.
     /// </param>
     /// <param name="appContextConfiguration">
-    /// The configuration of the AppContext: the "ckonf.json" of its Builder as the Builder read it
+    /// The configuration of the AppContext: the "ckonf.jsonc" of its Builder as the Builder read it
     /// (<see cref="AppContextConfiguration.Configuration"/>). The handlers read the configuration of the configurable
     /// real objects and singletons from it (see <see cref="GenContext.TryReadConfiguration{T}"/>,
     /// <see cref="AppGenContext.TryReadConfiguration{T}"/>).
