@@ -30,6 +30,18 @@ public partial class CKTypeKindDetectorTests
         a.GetValidKind( TestHelper.Monitor, typeof( Singleton ) ).ShouldBe( CKTypeKind.IsAutoService | CKTypeKind.IsSingleton );
     }
 
+    public partial interface IThePoco : IPoco { int Value { get; set; } }
+
+    [Test]
+    public void IPoco_is_detected_even_if_it_has_members()
+    {
+        // IPoco declares ToImmutable(): it is not a member-less marker interface.
+        typeof( IPoco ).GetMembers().ShouldNotBeEmpty();
+        var a = new CKTypeKindDetector();
+        a.GetRawKind( TestHelper.Monitor, typeof( IPoco ) ).ShouldBe( CKTypeKind.IsPoco | CKTypeKind.IsDefiner );
+        (a.GetRawKind( TestHelper.Monitor, typeof( IThePoco ) ) & CKTypeKind.IsPoco).ShouldBe( CKTypeKind.IsPoco );
+    }
+
     public class SpecObj : Obj { }
     public class SpecServ : Serv { }
     public class SpecScoped : Scoped { }

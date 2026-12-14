@@ -239,7 +239,9 @@ public class CKTypeKindDetector
                 // First handles the pure interface that have no base interfaces and no members: this can be one of our marker interfaces.
                 // We must also handle here interfaces that have 2 baseS because IAmbientAutoService => IScopedAutoService => IAutoService.
                 // are extending IAutoService.
-                if( t.IsInterface
+                // IPoco is compared by type and has members (ToImmutable()): it is not one of the member-less markers below.
+                if( t == typeof( IPoco ) ) k = CKTypeKind.IsPoco | CKTypeKind.IsDefiner;
+                else if( t.IsInterface
                     && allInterfaces.Length <= 2
                     && t.GetMembers().Length == 0 )
                 {
@@ -248,7 +250,6 @@ public class CKTypeKindDetector
                     else if( t.Name == nameof( IScopedAutoService ) ) k = CKTypeKind.IsAutoService | CKTypeKind.IsScoped | CKTypeKind.IsDefiner;
                     else if( t.Name == nameof( ISingletonAutoService ) ) k = CKTypeKind.IsSingleton | CKTypeKind.IsAutoService | CKTypeKind.IsDefiner;
                     else if( t == typeof( IAmbientAutoService ) ) k = CKTypeKind.IsAmbientService | CKTypeKind.IsContainerConfiguredService | CKTypeKind.IsScoped | CKTypeKind.IsAutoService | CKTypeKind.IsDefiner;
-                    else if( t == typeof( IPoco ) ) k = CKTypeKind.IsPoco | CKTypeKind.IsDefiner;
                 }
                 // If it's not one of the interface marker and it's not an internal interface, we analyze it.
                 //
