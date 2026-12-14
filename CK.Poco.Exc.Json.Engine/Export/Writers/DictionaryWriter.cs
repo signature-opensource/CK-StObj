@@ -78,11 +78,12 @@ sealed class DictionaryWriter : JsonCodeWriter
                         """ );
                 }
                 exporterType.Append( """
-                        int index = PocoDirectory_CK.NonNullableFinalTypes.GetValueOrDefault( e.GetType(), -1 );
-                        if( index < 0 ) w.ThrowJsonException( $"Non serializable type: {e.GetType()}" );
+                        object eW = e is IImmutablePoco roE ? (object)roE.ToMutable() : e;
+                        int index = PocoDirectory_CK.NonNullableFinalTypes.GetValueOrDefault( eW.GetType(), -1 );
+                        if( index < 0 ) w.ThrowJsonException( $"Non serializable type: {eW.GetType()}" );
                         if( !wCtx.RuntimeFilter.Contains( index >> 1 ) ) continue;
                         w.WritePropertyName( k );
-                        CK.Poco.Exc.JsonGen.Exporter.WriteNonNullableFinalType( w, wCtx, index, e );
+                        CK.Poco.Exc.JsonGen.Exporter.WriteNonNullableFinalType( w, wCtx, index, eW );
                         """ );
                 if( tValue.IsNullable ) exporterType.CloseBlock();
             }
@@ -125,12 +126,13 @@ sealed class DictionaryWriter : JsonCodeWriter
                                 .OpenBlock();
                 }
                 exporterType.Append( """
-                            int index = PocoDirectory_CK.NonNullableFinalTypes.GetValueOrDefault( e.GetType(), -1 );
-                            if( index < 0 ) w.ThrowJsonException( $"Non serializable type: {e.GetType()}" );
+                            object eW = e is IImmutablePoco roE ? (object)roE.ToMutable() : e;
+                            int index = PocoDirectory_CK.NonNullableFinalTypes.GetValueOrDefault( eW.GetType(), -1 );
+                            if( index < 0 ) w.ThrowJsonException( $"Non serializable type: {eW.GetType()}" );
                             if( !wCtx.RuntimeFilter.Contains( index >> 1 ) ) continue;
                             """ );
                 WriteStartEntry( exporterType, writers, tKey );
-                exporterType.Append( "CK.Poco.Exc.JsonGen.Exporter.WriteNonNullableFinalType( w, wCtx, index, e );" );
+                exporterType.Append( "CK.Poco.Exc.JsonGen.Exporter.WriteNonNullableFinalType( w, wCtx, index, eW );" );
                 WriteEndEntry( exporterType );
                 if( tValue.IsNullable ) exporterType.CloseBlock();
             }

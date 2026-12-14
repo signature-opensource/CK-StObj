@@ -130,6 +130,8 @@ class AnyWriter : JsonCodeWriter
                 // Used internally: type filtering must have already been done.
                 internal static void WriteAnyOrThrow( System.Text.Json.Utf8JsonWriter w, object o, CK.Poco.Exc.Json.PocoJsonWriteContext wCtx )
                 {
+                    // A read-only Poco is written as its mutable twin.
+                    if( o is IImmutablePoco ro ) o = ro.ToMutable();
                     int index = PocoDirectory_CK.NonNullableFinalTypes.GetValueOrDefault( o.GetType(), -1 );
                     if( index < 0 ) w.ThrowJsonException( $"Non serializable type: {o.GetType().ToCSharpName(false)}" );
                     if( wCtx.RuntimeFilter.Contains( index >> 1 ) )
@@ -145,6 +147,7 @@ class AnyWriter : JsonCodeWriter
                         w.WriteNullValue();
                         return true;
                     }
+                    if( o is IImmutablePoco ro ) o = ro.ToMutable();
                     int index = PocoDirectory_CK.NonNullableFinalTypes.GetValueOrDefault( o.GetType(), -1 );
                     if( index >= 0 && wCtx.RuntimeFilter.Contains( index >> 1 ) )
                     {

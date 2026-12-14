@@ -179,6 +179,55 @@ public static class PocoJsonExportExtensions
     }
     #endregion
 
+    #region The same for a read-only Poco: it is written as its mutable twin.
+    /// <inheritdoc cref="ToString(IPoco, PocoJsonExportOptions, bool)"/>
+    public static string ToString( this IImmutablePoco @this, PocoJsonExportOptions options, bool withType = false )
+    {
+        Throw.CheckNotNullArgument( @this );
+        return ToString( @this.ToMutable(), options, withType );
+    }
+
+    /// <inheritdoc cref="WriteJson(PocoDirectory, Utf8JsonWriter, IPoco?, PocoJsonWriteContext, bool)"/>
+    public static bool WriteJson( this PocoDirectory @this, Utf8JsonWriter writer, IImmutablePoco? o, PocoJsonWriteContext context, bool withType )
+        => WriteJson( @this, writer, o?.ToMutable(), context, withType );
+
+    /// <inheritdoc cref="WriteJson(PocoDirectory, IBufferWriter{byte}, IPoco?, bool, PocoJsonExportOptions?)"/>
+    public static bool WriteJson( this PocoDirectory @this, IBufferWriter<byte> output, IImmutablePoco? o, bool withType = false, PocoJsonExportOptions? options = null )
+        => WriteJson( @this, output, o?.ToMutable(), withType, options );
+
+    /// <inheritdoc cref="WriteJson(PocoDirectory, Stream, IPoco?, bool, PocoJsonExportOptions?)"/>
+    public static bool WriteJson( this PocoDirectory @this, Stream output, IImmutablePoco? o, bool withType = false, PocoJsonExportOptions? options = null )
+        => WriteJson( @this, output, o?.ToMutable(), withType, options );
+
+    /// <inheritdoc cref="WriteJson(IPoco, Utf8JsonWriter, PocoJsonWriteContext, bool)"/>
+    public static bool WriteJson( this IImmutablePoco @this, Utf8JsonWriter writer, PocoJsonWriteContext context, bool withType )
+    {
+        Throw.CheckNotNullArgument( @this );
+        return WriteJson( @this.ToMutable(), writer, context, withType );
+    }
+
+    /// <inheritdoc cref="WriteJson(IPoco, Utf8JsonWriter, PocoJsonWriteContext)"/>
+    public static bool WriteJson( this IImmutablePoco @this, Utf8JsonWriter writer, PocoJsonWriteContext context )
+    {
+        Throw.CheckNotNullArgument( @this );
+        return WriteJson( @this.ToMutable(), writer, context );
+    }
+
+    /// <inheritdoc cref="WriteJson(IPoco, IBufferWriter{byte}, bool, PocoJsonExportOptions?)"/>
+    public static bool WriteJson( IImmutablePoco @this, IBufferWriter<byte> output, bool withType = false, PocoJsonExportOptions? options = null )
+    {
+        Throw.CheckNotNullArgument( @this );
+        return WriteJson( @this.ToMutable(), output, withType, options );
+    }
+
+    /// <inheritdoc cref="WriteJson(IPoco, Stream, bool, PocoJsonExportOptions?)"/>
+    public static bool WriteJson( this IImmutablePoco @this, Stream output, bool withType = false, PocoJsonExportOptions? options = null )
+    {
+        Throw.CheckNotNullArgument( @this );
+        return WriteJson( @this.ToMutable(), output, withType, options );
+    }
+    #endregion
+
     /// <summary>
     /// Throws a <see cref="JsonException"/>.
     /// </summary>
