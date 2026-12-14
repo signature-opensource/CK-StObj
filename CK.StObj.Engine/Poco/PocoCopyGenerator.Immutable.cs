@@ -46,8 +46,17 @@ sealed partial class PocoCopyGenerator
         IAbstractPocoType a => GetTwin( a.Type )!.ToCSharpName(),
         ICollectionPocoType { Kind: PocoTypeKind.List } c when Changes( c ) => $"System.Collections.Generic.List<{ImmutableTypeName( c.ItemTypes[0] )}>",
         ICollectionPocoType { Kind: PocoTypeKind.Array } c when Changes( c ) => $"{ImmutableTypeName( c.ItemTypes[0] )}[]",
+        // IReadOnlyDictionary is not covariant: the values are typed as the twin declares them.
+        ICollectionPocoType { Kind: PocoTypeKind.Dictionary } c when Changes( c ) => $"System.Collections.Generic.Dictionary<{c.ItemTypes[0].ImplTypeName},{TwinTypeName( c.ItemTypes[1] )}>",
         _ => t.ImplTypeName
     };
+
+    /// <summary>
+    /// Gets the C# type that the twin declares for a value of type <paramref name="t"/>.
+    /// </summary>
+    static string TwinTypeName( IPocoType t ) => Normalize( t ) is IPrimaryPocoType
+                                                    ? GetTwin( t.NonNullable.Type )!.ToCSharpName()
+                                                    : ImmutableTypeName( t );
 
     /// <summary>
     /// Gets whether the read-only form of <paramref name="t"/> needs another conversion than <see cref="Clone"/>.
@@ -56,6 +65,8 @@ sealed partial class PocoCopyGenerator
     {
         IPrimaryPocoType or IAbstractPocoType => true,
         ICollectionPocoType { Kind: PocoTypeKind.List or PocoTypeKind.Array } c => Changes( c.ItemTypes[0] ),
+        // In a Poco field, a collection never directly contains a collection: a dictionary changes with its values.
+        ICollectionPocoType { Kind: PocoTypeKind.Dictionary } c => Changes( c.ItemTypes[1] ),
         _ => false
     };
 
@@ -116,6 +127,17 @@ sealed partial class PocoCopyGenerator
                     c.Append( "var c = new " ).Append( target ).Append( "();" ).NewLine()
                      .Append( "foreach( var e in v ) c.Add( " )
                      .Append( toImmutable ? ToImmutable( item, "e" ) : ToMutable( item, "e" ) ).Append( " );" ).NewLine();
+                    break;
+                }
+            case ICollectionPocoType { Kind: PocoTypeKind.Dictionary } d:
+                {
+                    var value = d.ItemTypes[1];
+                    c.Append( "var c = new " ).Append( target ).Append( "();" ).NewLine()
+                     .Append( "foreach( var kv in v ) c.Add( kv.Key, " )
+                     .Append( toImmutable
+                                ? ToImmutable( value, "kv.Value" )
+                                : ToMutable( value, $"(({ImmutableTypeName( value )})kv.Value)" ) )
+                     .Append( " );" ).NewLine();
                     break;
                 }
             default:

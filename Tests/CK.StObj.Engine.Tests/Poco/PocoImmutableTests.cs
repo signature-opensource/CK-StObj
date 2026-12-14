@@ -166,4 +166,32 @@ public partial class PocoImmutableTests
         m.Items.Add( d.Create<IItem>() );
         i.Items.Count.ShouldBe( 1 );
     }
+
+    public partial interface IWithMaps : IPoco
+    {
+        IDictionary<string, IItem> Items { get; }
+        IDictionary<string, IItem?> NullableItems { get; }
+    }
+
+    [Test]
+    public async Task dictionaries_whose_values_change_are_converted_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( IItem ), typeof( IWithMaps ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+
+        var o = d.Create<IWithMaps>( w =>
+        {
+            w.Items.Add( "a", d.Create<IItem>( x => x.Name = "A" ) );
+            w.NullableItems.Add( "n", null );
+        } );
+        IImmutableWithMaps i = o.ToImmutable();
+        i.Items["a"].ShouldBeAssignableTo<IImmutableItem>().Name.ShouldBe( "A" );
+        i.NullableItems["n"].ShouldBeNull();
+
+        IWithMaps m = i.ToMutable();
+        m.Items["a"].Name.ShouldBe( "A" );
+        m.NullableItems["n"].ShouldBeNull();
+    }
 }
