@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 using Shouldly;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using static CK.Testing.MonitorTestHelper;
 
@@ -128,5 +129,41 @@ public partial class PocoImmutableTests
         m.Item.Name.ShouldBe( "Item" );
         m.Named.ShouldBeAssignableTo<IItem>().Name.ShouldBe( "Named" );
         m.Optional.ShouldBeNull();
+    }
+
+    public partial interface IWithLists : IPoco
+    {
+        IList<IItem> Items { get; }
+        IList<IItem?> NullableItems { get; }
+        IItem[] ItemArray { get; set; }
+    }
+
+    [Test]
+    public async Task lists_and_arrays_of_Pocos_hold_read_only_Pocos_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( IItem ), typeof( IWithLists ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+
+        var o = d.Create<IWithLists>( w =>
+        {
+            w.Items.Add( d.Create<IItem>( x => x.Name = "A" ) );
+            w.NullableItems.Add( null );
+            w.ItemArray = [d.Create<IItem>( x => x.Name = "B" )];
+        } );
+        IImmutableWithLists i = o.ToImmutable();
+        i.Items.Single().ShouldBeAssignableTo<IImmutableItem>().Name.ShouldBe( "A" );
+        i.NullableItems.Single().ShouldBeNull();
+        i.ItemArray.Single().Name.ShouldBe( "B" );
+        o.Items.Clear();
+        i.Items.Count.ShouldBe( 1 );
+
+        IWithLists m = i.ToMutable();
+        m.Items.Single().Name.ShouldBe( "A" );
+        m.NullableItems.Single().ShouldBeNull();
+        m.ItemArray.Single().Name.ShouldBe( "B" );
+        m.Items.Add( d.Create<IItem>() );
+        i.Items.Count.ShouldBe( 1 );
     }
 }

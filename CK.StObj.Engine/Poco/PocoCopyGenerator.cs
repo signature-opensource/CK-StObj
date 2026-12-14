@@ -353,6 +353,10 @@ sealed partial class PocoCopyGenerator
                     c.CloseBlock();
                     break;
                 }
+            case "I":
+            case "M":
+                GenerateImmutableHelper( kind, n );
+                break;
             default:
                 Throw.NotSupportedException( kind );
                 break;

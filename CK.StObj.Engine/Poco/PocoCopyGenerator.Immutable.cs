@@ -44,7 +44,19 @@ sealed partial class PocoCopyGenerator
     {
         IPrimaryPocoType p => ImmutableClassName( p ),
         IAbstractPocoType a => GetTwin( a.Type )!.ToCSharpName(),
+        ICollectionPocoType { Kind: PocoTypeKind.List } c when Changes( c ) => $"System.Collections.Generic.List<{ImmutableTypeName( c.ItemTypes[0] )}>",
+        ICollectionPocoType { Kind: PocoTypeKind.Array } c when Changes( c ) => $"{ImmutableTypeName( c.ItemTypes[0] )}[]",
         _ => t.ImplTypeName
+    };
+
+    /// <summary>
+    /// Gets whether the read-only form of <paramref name="t"/> needs another conversion than <see cref="Clone"/>.
+    /// </summary>
+    static bool Changes( IPocoType t ) => Normalize( t ) switch
+    {
+        IPrimaryPocoType or IAbstractPocoType => true,
+        ICollectionPocoType { Kind: PocoTypeKind.List or PocoTypeKind.Array } c => Changes( c.ItemTypes[0] ),
+        _ => false
     };
 
     /// <summary>
@@ -56,6 +68,7 @@ sealed partial class PocoCopyGenerator
         IPrimaryPocoType p => $"(({p.ImplTypeName}){expr})?.ToImmutable_CK()",
         // Virtual: the family of the value knows its read-only class.
         IAbstractPocoType => $"{expr}?.ToImmutable()",
+        var n when Changes( n ) => $"{_copier}.{Request( "I", n )}( {expr} )",
         _ => Clone( t, expr )
     };
 
@@ -67,8 +80,51 @@ sealed partial class PocoCopyGenerator
     {
         IPrimaryPocoType => $"{expr}?.ToMutable_CK()",
         IAbstractPocoType => $"{expr}?.ToMutable()",
+        var n when Changes( n ) => $"{_copier}.{Request( "M", n )}( {expr} )",
         _ => Clone( t, expr )
     };
+
+    /// <summary>
+    /// Writes the <c>I_i</c> (to read-only) and <c>M_i</c> (to mutable) helpers of a type that changes.
+    /// </summary>
+    void GenerateImmutableHelper( string kind, IPocoType n )
+    {
+        var c = _copierType;
+        bool toImmutable = kind == "I";
+        string tMutable = n.ImplTypeName;
+        string tImmutable = ImmutableTypeName( n );
+        string source = toImmutable ? tMutable : tImmutable;
+        string target = toImmutable ? tImmutable : tMutable;
+        c.Append( "internal static " ).Append( target ).Append( " " ).Append( kind ).Append( "_" ).Append( n.Index )
+         .Append( "( " ).Append( source ).Append( " v )" )
+         .OpenBlock()
+         .Append( "if( v == null ) return null;" ).NewLine();
+        switch( n )
+        {
+            case ICollectionPocoType { Kind: PocoTypeKind.Array } a:
+                {
+                    var item = a.ItemTypes[0];
+                    // The array type name ends with "[]": the item type name is before it.
+                    c.Append( "var c = new " ).Append( target.Substring( 0, target.Length - 2 ) ).Append( "[v.Length];" ).NewLine()
+                     .Append( "for( int i = 0; i < v.Length; ++i ) c[i] = " )
+                     .Append( toImmutable ? ToImmutable( item, "v[i]" ) : ToMutable( item, "v[i]" ) ).Append( ";" ).NewLine();
+                    break;
+                }
+            case ICollectionPocoType { Kind: PocoTypeKind.List } l:
+                {
+                    var item = l.ItemTypes[0];
+                    c.Append( "var c = new " ).Append( target ).Append( "();" ).NewLine()
+                     .Append( "foreach( var e in v ) c.Add( " )
+                     .Append( toImmutable ? ToImmutable( item, "e" ) : ToMutable( item, "e" ) ).Append( " );" ).NewLine();
+                    break;
+                }
+            default:
+                Throw.NotSupportedException( $"Immutable conversion of '{n}'." );
+                break;
+        }
+        c.Append( "return c;" )
+         .CloseBlock();
+    }
 
     void GenerateImmutableClass( IPrimaryPocoType p )
     {
