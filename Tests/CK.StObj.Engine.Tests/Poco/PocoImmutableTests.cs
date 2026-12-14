@@ -430,4 +430,46 @@ public partial class PocoImmutableTests
         i.Pocos.ShouldBeNull();
         i.ToMutable().Name.ShouldBe( o.Name );
     }
+
+    [CKTypeDefiner]
+    public partial interface IHasObjects : IPoco
+    {
+        IReadOnlyList<object> Recs { get; }
+        IReadOnlyDictionary<int, object?> RecMap { get; }
+    }
+
+    public partial interface IRecHolder : IHasObjects
+    {
+        new IList<(int A, IItem B)> Recs { get; }
+        new IDictionary<int, (int A, IItem? B)?> RecMap { get; }
+    }
+
+    [Test]
+    public async Task object_views_of_changed_records_hold_read_only_records_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( IItem ), typeof( IHasObjects ), typeof( IRecHolder ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+
+        var o = d.Create<IRecHolder>( r =>
+        {
+            r.Recs.Add( (1, d.Create<IItem>( x => x.Name = "L" )) );
+            r.RecMap.Add( 2, (2, d.Create<IItem>( x => x.Name = "M" )) );
+            r.RecMap.Add( 3, null );
+        } );
+        IImmutableRecHolder i = o.ToImmutable();
+        i.Recs.Single().B.Name.ShouldBe( "L" );
+        i.RecMap[2]!.Value.B.ShouldBeAssignableTo<IImmutableItem>()!.Name.ShouldBe( "M" );
+        i.RecMap[3].ShouldBeNull();
+
+        var view = (IImmutableHasObjects)i;
+        view.Recs.Single().ShouldBeOfType<(int, IImmutableItem)>().Item2.Name.ShouldBe( "L" );
+        view.RecMap[2].ShouldBeOfType<(int, IImmutableItem?)>().Item2!.Name.ShouldBe( "M" );
+
+        IRecHolder m = i.ToMutable();
+        m.Recs.Single().B.Name.ShouldBe( "L" );
+        m.RecMap[2]!.Value.B!.Name.ShouldBe( "M" );
+        m.RecMap[3].ShouldBeNull();
+    }
 }

@@ -44,17 +44,30 @@ sealed partial class PocoCopyGenerator
     {
         IPrimaryPocoType p => ImmutableClassName( p ),
         IAbstractPocoType a => GetTwin( a.Type )!.ToCSharpName(),
-        ICollectionPocoType { Kind: PocoTypeKind.List } c when Changes( c ) => $"System.Collections.Generic.List<{ImmutableTypeName( c.ItemTypes[0] )}>",
+        // Value-type items have no covariance: like the mutable side, the covariant helpers expose the object views.
+        ICollectionPocoType { Kind: PocoTypeKind.List } c when Changes( c ) => c.ItemTypes[0].Type.IsValueType
+                                                                                ? ValueItemsTypeName( "List<", c.ItemTypes[0] )
+                                                                                : $"System.Collections.Generic.List<{ImmutableTypeName( c.ItemTypes[0] )}>",
         ICollectionPocoType { Kind: PocoTypeKind.Array } c when Changes( c ) => $"{ImmutableTypeName( c.ItemTypes[0] )}[]",
         // IReadOnlyDictionary is not covariant: a dictionary of Pocos is a support class that exposes every view the
         // twins can declare; other values are typed as the twin declares them.
         ICollectionPocoType { Kind: PocoTypeKind.Dictionary } c when Changes( c ) => HasViews( c )
                                                                                         ? $"{_copier}.D_{c.Index}"
-                                                                                        : $"System.Collections.Generic.Dictionary<{c.ItemTypes[0].ImplTypeName},{TwinTypeName( c.ItemTypes[1] )}>",
+                                                                                        : c.ItemTypes[1].Type.IsValueType
+                                                                                            ? ValueItemsTypeName( $"Dictionary<{c.ItemTypes[0].ImplTypeName},", c.ItemTypes[1] )
+                                                                                            : $"System.Collections.Generic.Dictionary<{c.ItemTypes[0].ImplTypeName},{TwinTypeName( c.ItemTypes[1] )}>",
         // A value tuple is not covariant: the elements are typed as the twin declares them.
         IRecordPocoType r when Changes( r ) => TwinTypeName( t ),
         _ => t.ImplTypeName
     };
+
+    /// <summary>
+    /// Gets CovNotNullValueList/Dictionary or CovNullableValueList/Dictionary (CK.StObj.Model) of the twin's item type.
+    /// </summary>
+    static string ValueItemsTypeName( string kindAndKey, IPocoType item )
+        => item.IsNullable
+            ? $"CK.Core.CovariantHelpers.CovNullableValue{kindAndKey}{TwinTypeName( item.NonNullable )}>"
+            : $"CK.Core.CovariantHelpers.CovNotNullValue{kindAndKey}{TwinTypeName( item )}>";
 
     static bool HasViews( ICollectionPocoType dictionary ) => Normalize( dictionary.ItemTypes[1] ) is IPrimaryPocoType or IAbstractPocoType;
 
