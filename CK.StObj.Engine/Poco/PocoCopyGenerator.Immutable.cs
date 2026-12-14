@@ -48,15 +48,34 @@ sealed partial class PocoCopyGenerator
         ICollectionPocoType { Kind: PocoTypeKind.Array } c when Changes( c ) => $"{ImmutableTypeName( c.ItemTypes[0] )}[]",
         // IReadOnlyDictionary is not covariant: the values are typed as the twin declares them.
         ICollectionPocoType { Kind: PocoTypeKind.Dictionary } c when Changes( c ) => $"System.Collections.Generic.Dictionary<{c.ItemTypes[0].ImplTypeName},{TwinTypeName( c.ItemTypes[1] )}>",
+        // A value tuple is not covariant: the elements are typed as the twin declares them.
+        IRecordPocoType r when Changes( r ) => TwinTypeName( t ),
         _ => t.ImplTypeName
     };
 
     /// <summary>
-    /// Gets the C# type that the twin declares for a value of type <paramref name="t"/>.
+    /// Gets the C# type that the twin declares for a value of type <paramref name="t"/> (the mapping of the
+    /// CK.Abstractions source generator).
     /// </summary>
-    static string TwinTypeName( IPocoType t ) => Normalize( t ) is IPrimaryPocoType
-                                                    ? GetTwin( t.NonNullable.Type )!.ToCSharpName()
-                                                    : ImmutableTypeName( t );
+    static string TwinTypeName( IPocoType t )
+    {
+        switch( Normalize( t ) )
+        {
+            case IPrimaryPocoType: return GetTwin( t.NonNullable.Type )!.ToCSharpName();
+            case IAbstractPocoType a: return GetTwin( a.Type )!.ToCSharpName();
+            case ICollectionPocoType { Kind: PocoTypeKind.List or PocoTypeKind.Array } c:
+                return $"System.Collections.Generic.IReadOnlyList<{TwinTypeName( c.ItemTypes[0] )}>";
+            case ICollectionPocoType { Kind: PocoTypeKind.HashSet } c:
+                return $"System.Collections.Generic.IReadOnlySet<{TwinTypeName( c.ItemTypes[0] )}>";
+            case ICollectionPocoType { Kind: PocoTypeKind.Dictionary } c:
+                return $"System.Collections.Generic.IReadOnlyDictionary<{c.ItemTypes[0].ImplTypeName},{TwinTypeName( c.ItemTypes[1] )}>";
+            case IRecordPocoType { IsAnonymous: true } r:
+                var tuple = $"({string.Join( ",", r.Fields.Select( f => TwinTypeName( f.Type ) ) )})";
+                return t.IsNullable ? tuple + "?" : tuple;
+            default:
+                return t.ImplTypeName;
+        }
+    }
 
     /// <summary>
     /// Gets whether the read-only form of <paramref name="t"/> needs another conversion than <see cref="Clone"/>.
@@ -67,6 +86,8 @@ sealed partial class PocoCopyGenerator
         ICollectionPocoType { Kind: PocoTypeKind.List or PocoTypeKind.Array } c => Changes( c.ItemTypes[0] ),
         // In a Poco field, a collection never directly contains a collection: a dictionary changes with its values.
         ICollectionPocoType { Kind: PocoTypeKind.Dictionary } c => Changes( c.ItemTypes[1] ),
+        // The twin maps the collections of an anonymous record to their read-only interface.
+        IRecordPocoType { IsAnonymous: true } r => r.Fields.Any( f => Changes( f.Type ) || Normalize( f.Type ) is ICollectionPocoType ),
         _ => false
     };
 
@@ -79,7 +100,7 @@ sealed partial class PocoCopyGenerator
         IPrimaryPocoType p => $"(({p.ImplTypeName}){expr})?.ToImmutable_CK()",
         // Virtual: the family of the value knows its read-only class.
         IAbstractPocoType => $"{expr}?.ToImmutable()",
-        var n when Changes( n ) => $"{_copier}.{Request( "I", n )}( {expr} )",
+        var n when Changes( n ) => $"{_copier}.{Request( t.IsNullable && t.Type.IsValueType ? "IN" : "I", n )}( {expr} )",
         _ => Clone( t, expr )
     };
 
@@ -91,25 +112,48 @@ sealed partial class PocoCopyGenerator
     {
         IPrimaryPocoType => $"{expr}?.ToMutable_CK()",
         IAbstractPocoType => $"{expr}?.ToMutable()",
-        var n when Changes( n ) => $"{_copier}.{Request( "M", n )}( {expr} )",
+        var n when Changes( n ) => $"{_copier}.{Request( t.IsNullable && t.Type.IsValueType ? "MN" : "M", n )}( {expr} )",
         _ => Clone( t, expr )
     };
 
     /// <summary>
-    /// Writes the <c>I_i</c> (to read-only) and <c>M_i</c> (to mutable) helpers of a type that changes.
+    /// Writes the <c>I_i</c> (to read-only) and <c>M_i</c> (to mutable) helpers of a type that changes, and
+    /// <c>IN_i</c> and <c>MN_i</c> for a nullable value type.
     /// </summary>
     void GenerateImmutableHelper( string kind, IPocoType n )
     {
         var c = _copierType;
-        bool toImmutable = kind == "I";
+        bool toImmutable = kind[0] == 'I';
         string tMutable = n.ImplTypeName;
         string tImmutable = ImmutableTypeName( n );
         string source = toImmutable ? tMutable : tImmutable;
         string target = toImmutable ? tImmutable : tMutable;
+        if( kind.Length == 2 )
+        {
+            c.Append( "internal static " ).Append( target ).Append( "? " ).Append( kind ).Append( "_" ).Append( n.Index )
+             .Append( "( " ).Append( source ).Append( "? v ) => v.HasValue ? " ).Append( Request( kind.Substring( 0, 1 ), n ) )
+             .Append( "( v.Value ) : null;" ).NewLine();
+            return;
+        }
         c.Append( "internal static " ).Append( target ).Append( " " ).Append( kind ).Append( "_" ).Append( n.Index )
          .Append( "( " ).Append( source ).Append( " v )" )
-         .OpenBlock()
-         .Append( "if( v == null ) return null;" ).NewLine();
+         .OpenBlock();
+        if( n is IRecordPocoType r )
+        {
+            Throw.DebugAssert( "A named record doesn't change.", r.IsAnonymous );
+            c.Append( "return (" );
+            foreach( var f in r.Fields )
+            {
+                if( f.Index > 0 ) c.Append( ", " );
+                var access = $"v.Item{f.Index + 1}";
+                // The element of the read-only tuple is typed as the twin declares it.
+                c.Append( toImmutable ? ToImmutable( f.Type, access ) : ToMutable( f.Type, $"(({ImmutableTypeName( f.Type )}){access})" ) );
+            }
+            c.Append( ");" )
+             .CloseBlock();
+            return;
+        }
+        c.Append( "if( v == null ) return null;" ).NewLine();
         switch( n )
         {
             case ICollectionPocoType { Kind: PocoTypeKind.Array } a:

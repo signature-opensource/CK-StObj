@@ -194,4 +194,41 @@ public partial class PocoImmutableTests
         m.Items["a"].Name.ShouldBe( "A" );
         m.NullableItems["n"].ShouldBeNull();
     }
+
+    public partial interface IWithRecords : IPoco
+    {
+        List<(int Count, List<string> Names)> RecordList { get; set; }
+        List<(int Count, IItem? Item)?> PocoRecords { get; set; }
+        IDictionary<string, (int Count, List<string> Names)> RecordMap { get; }
+    }
+
+    [Test]
+    public async Task anonymous_records_holding_collections_are_converted_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( IItem ), typeof( IWithRecords ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+
+        var o = d.Create<IWithRecords>( w =>
+        {
+            w.RecordList = [(2, ["y"])];
+            w.PocoRecords = [(3, d.Create<IItem>( x => x.Name = "P" )), null];
+            w.RecordMap.Add( "k", (4, ["m"]) );
+        } );
+        IImmutableWithRecords i = o.ToImmutable();
+        i.RecordList.Single().Count.ShouldBe( 2 );
+        i.RecordList.Single().Names.ShouldBe( ["y"] );
+        i.PocoRecords[0]!.Value.Item.ShouldBeAssignableTo<IImmutableItem>()!.Name.ShouldBe( "P" );
+        i.PocoRecords[1].ShouldBeNull();
+        i.RecordMap["k"].Names.ShouldBe( ["m"] );
+        o.RecordList[0].Names.Add( "z" );
+        i.RecordList.Single().Names.ShouldBe( ["y"] );
+
+        IWithRecords m = i.ToMutable();
+        m.RecordList.Single().Names.ShouldBe( ["y"] );
+        m.PocoRecords[0]!.Value.Item!.Name.ShouldBe( "P" );
+        m.PocoRecords[1].ShouldBeNull();
+        m.RecordMap["k"].Names.ShouldBe( ["m"] );
+    }
 }
