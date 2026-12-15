@@ -61,8 +61,16 @@ sealed partial class PocoCopyGenerator
         _copierType.GeneratedByComment().NewLine();
         GenerateCloneAny();
         GenerateImmutableAny();
+        var primaries = _typeSystem.AllTypes.OfType<IPrimaryPocoType>().Where( t => !t.IsNullable ).ToList();
+        // The CK.Abstractions source generator declares the typed ToImmutable() of every Poco interface it compiles.
         bool success = true;
-        foreach( var p in _typeSystem.AllTypes.OfType<IPrimaryPocoType>().Where( t => !t.IsNullable ) )
+        foreach( var i in primaries.SelectMany( p => p.SecondaryTypes.Select( s => s.Type ).Prepend( p.Type ) ).Where( i => GetTwin( i ) == null ) )
+        {
+            _monitor.Error( $"Poco interface '{i.ToCSharpName()}' has no immutable twin: it declares no ToImmutable(). Its assembly '{i.Assembly.GetName().Name}' must be compiled with the CK.Abstractions source generator." );
+            success = false;
+        }
+        if( !success ) return false;
+        foreach( var p in primaries )
         {
             GeneratePocoClassSupport( p );
             success &= GenerateImmutableClass( p );

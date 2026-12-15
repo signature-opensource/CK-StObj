@@ -302,8 +302,8 @@ sealed partial class PocoCopyGenerator
     {
         bool success = true;
         var family = p.SecondaryTypes.Select( s => s.Type ).Prepend( p.Type ).ToArray();
-        var twins = family.Select( i => GetTwin( i ) ?? Throw.InvalidOperationException<Type>( $"Poco interface '{i:C}' has no ToImmutable() method." ) )
-                          .ToArray();
+        // Run() checked that every Poco interface has its twin.
+        var twins = family.Select( i => GetTwin( i )! ).ToArray();
 
         var tB = _context.Assembly.Code.Global.FindOrCreateAutoImplementedClass( _monitor, _context.Assembly.GetPocoStubs().GetPocoClass( p ) );
         using var region = tB.Region();

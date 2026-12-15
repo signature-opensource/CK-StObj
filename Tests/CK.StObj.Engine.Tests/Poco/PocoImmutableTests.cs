@@ -335,6 +335,32 @@ public partial class PocoImmutableTests
     }
 
     [Test]
+    public async Task a_Poco_interface_without_a_twin_is_an_error_Async()
+    {
+        // An assembly compiled without the CK.Abstractions source generator (an older package): its Poco interfaces
+        // declare no ToImmutable().
+        var compilation = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
+            "PocoWithoutTwin",
+            [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText( "namespace Old { public interface IOld : CK.Core.IPoco { int Value { get; set; } } }" )],
+            new[] { typeof( object ).Assembly.Location,
+                    System.IO.Path.Combine( System.IO.Path.GetDirectoryName( typeof( object ).Assembly.Location )!, "System.Runtime.dll" ),
+                    typeof( IPoco ).Assembly.Location }
+                .Select( p => Microsoft.CodeAnalysis.MetadataReference.CreateFromFile( p ) ),
+            new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions( Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary ) );
+        var path = System.IO.Path.Combine( System.IO.Path.GetTempPath(), $"PocoWithoutTwin-{System.Guid.NewGuid():N}.dll" );
+        using( var file = System.IO.File.Create( path ) )
+        {
+            var emit = compilation.Emit( file );
+            emit.Success.ShouldBeTrue( string.Join( '\n', emit.Diagnostics ) );
+        }
+        var old = System.Reflection.Assembly.LoadFrom( path ).GetType( "Old.IOld", throwOnError: true )!;
+
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( old );
+        await configuration.GetFailedAutomaticServicesAsync( "Poco interface 'Old.IOld' has no immutable twin" );
+    }
+
+    [Test]
     public async Task the_BigOne_round_trips_Async()
     {
         var configuration = TestHelper.CreateDefaultEngineConfiguration();
