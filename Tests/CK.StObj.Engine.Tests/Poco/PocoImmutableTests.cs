@@ -167,6 +167,46 @@ public partial class PocoImmutableTests
         i.Items.Count.ShouldBe( 1 );
     }
 
+    public partial interface IWithPlainLists : IPoco
+    {
+        IList<string> Names { get; }
+        IList<IItem> Items { get; }
+        IList<int> Numbers { get; }
+        List<(int Count, List<string> Names)> Records { get; set; }
+    }
+
+    [Test]
+    public async Task lists_are_held_as_arrays_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( IItem ), typeof( IWithPlainLists ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+
+        var o = d.Create<IWithPlainLists>( w =>
+        {
+            w.Names.Add( "n" );
+            w.Items.Add( d.Create<IItem>( x => x.Name = "A" ) );
+            w.Numbers.Add( 1 );
+            w.Records = [(2, ["r"])];
+        } );
+        IImmutableWithPlainLists i = o.ToImmutable();
+        i.Names.ShouldBeOfType<string[]>().ShouldBe( new[] { "n" } );
+        i.Items.ShouldBeAssignableTo<IImmutableItem[]>()!.Single().Name.ShouldBe( "A" );
+        i.Records.Single().Names.ShouldBeOfType<string[]>().ShouldBe( new[] { "r" } );
+        // An array of value types has no IReadOnlyList<object> or IReadOnlyList<int?> view: it stays a covariant list.
+        i.Numbers.ShouldBeOfType<CovariantHelpers.CovNotNullValueList<int>>().ShouldBe( new[] { 1 } );
+
+        IWithPlainLists m = i.ToMutable();
+        m.Names.ShouldBe( new[] { "n" } );
+        m.Items.Single().Name.ShouldBe( "A" );
+        m.Records.Single().Names.ShouldBe( new[] { "r" } );
+        m.Names.Add( "more" );
+        m.Records[0].Names.Add( "more" );
+        i.Names.Count.ShouldBe( 1 );
+        i.Records.Single().Names.Count.ShouldBe( 1 );
+    }
+
     public partial interface IWithMaps : IPoco
     {
         IDictionary<string, IItem> Items { get; }

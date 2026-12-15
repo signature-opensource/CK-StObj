@@ -49,11 +49,9 @@ sealed partial class PocoCopyGenerator
     {
         IPrimaryPocoType p => ImmutableClassName( p ),
         IAbstractPocoType a => GetTwin( a.Type )!.ToCSharpName(),
+        ICollectionPocoType c when HeldAsArray( c ) && Changes( c ) => $"{ImmutableTypeName( c.ItemTypes[0] )}[]",
         // Value-type items have no covariance: like the mutable side, the covariant helpers expose the object views.
-        ICollectionPocoType { Kind: PocoTypeKind.List } c when Changes( c ) => c.ItemTypes[0].Type.IsValueType
-                                                                                ? ValueItemsTypeName( "List<", c.ItemTypes[0] )
-                                                                                : $"System.Collections.Generic.List<{ImmutableTypeName( c.ItemTypes[0] )}>",
-        ICollectionPocoType { Kind: PocoTypeKind.Array } c when Changes( c ) => $"{ImmutableTypeName( c.ItemTypes[0] )}[]",
+        ICollectionPocoType { Kind: PocoTypeKind.List } c when Changes( c ) => ValueItemsTypeName( "List<", c.ItemTypes[0] ),
         // IReadOnlyDictionary is not covariant: a dictionary of Pocos is a support class that exposes every view the
         // twins can declare; other values are typed as the twin declares them.
         ICollectionPocoType { Kind: PocoTypeKind.Dictionary } c when Changes( c ) => HasViews( c )
@@ -73,6 +71,14 @@ sealed partial class PocoCopyGenerator
         => item.IsNullable
             ? $"CK.Core.CovariantHelpers.CovNullableValue{kindAndKey}{TwinTypeName( item.NonNullable )}>"
             : $"CK.Core.CovariantHelpers.CovNotNullValue{kindAndKey}{TwinTypeName( item )}>";
+
+    /// <summary>
+    /// Gets whether the read-only form of a collection is an array: an array, or a list of reference types. An array
+    /// of value types has no IReadOnlyList&lt;object&gt; or IReadOnlyList&lt;T?&gt; view: a list of value types is a
+    /// covariant helper, like on the mutable side.
+    /// </summary>
+    static bool HeldAsArray( ICollectionPocoType c ) => c.Kind == PocoTypeKind.Array
+                                                       || (c.Kind == PocoTypeKind.List && !c.ItemTypes[0].Type.IsValueType);
 
     static bool HasViews( ICollectionPocoType dictionary ) => Normalize( dictionary.ItemTypes[1] ) is IPrimaryPocoType or IAbstractPocoType;
 
@@ -143,7 +149,9 @@ sealed partial class PocoCopyGenerator
         IPrimaryPocoType or IAbstractPocoType => true,
         // An object can hold a Poco: it becomes read-only.
         { Kind: PocoTypeKind.Any } => true,
-        ICollectionPocoType { Kind: PocoTypeKind.List or PocoTypeKind.Array } c => Changes( c.ItemTypes[0] ),
+        // A list of reference types becomes an array.
+        ICollectionPocoType { Kind: PocoTypeKind.List } c => HeldAsArray( c ) || Changes( c.ItemTypes[0] ),
+        ICollectionPocoType { Kind: PocoTypeKind.Array } c => Changes( c.ItemTypes[0] ),
         // IReadOnlyDictionary is not covariant: a dictionary changes with its values, and when its values are collections
         // (the twin maps them to their read-only interface). Arrays of arrays and an array root allow nested collections.
         ICollectionPocoType { Kind: PocoTypeKind.Dictionary } c => Changes( c.ItemTypes[1] ) || Normalize( c.ItemTypes[1] ) is ICollectionPocoType,
@@ -234,16 +242,18 @@ sealed partial class PocoCopyGenerator
         c.Append( "if( v == null ) return null;" ).NewLine();
         switch( n )
         {
-            case ICollectionPocoType { Kind: PocoTypeKind.Array } a:
+            // To read-only, a list of reference types becomes an array too.
+            case ICollectionPocoType a when toImmutable ? HeldAsArray( a ) : a.Kind == PocoTypeKind.Array:
                 {
                     var item = a.ItemTypes[0];
+                    var length = a.Kind == PocoTypeKind.Array ? "Length" : "Count";
                     // The array type name ends with "[]": the item type name is before it. When the item is itself an
                     // array (arrays of arrays are allowed), the size goes before its ranks: new X[v.Length][].
                     var itemName = target.Substring( 0, target.Length - 2 );
                     var itemBase = itemName;
                     while( itemBase.EndsWith( "[]" ) ) itemBase = itemBase.Substring( 0, itemBase.Length - 2 );
-                    c.Append( "var c = new " ).Append( itemBase ).Append( "[v.Length]" ).Append( itemName.Substring( itemBase.Length ) ).Append( ";" ).NewLine()
-                     .Append( "for( int i = 0; i < v.Length; ++i ) c[i] = " )
+                    c.Append( "var c = new " ).Append( itemBase ).Append( "[v." ).Append( length ).Append( "]" ).Append( itemName.Substring( itemBase.Length ) ).Append( ";" ).NewLine()
+                     .Append( "for( int i = 0; i < v." ).Append( length ).Append( "; ++i ) c[i] = " )
                      .Append( toImmutable ? ToImmutable( item, "v[i]" ) : ToMutable( item, "v[i]" ) ).Append( ";" ).NewLine();
                     break;
                 }
