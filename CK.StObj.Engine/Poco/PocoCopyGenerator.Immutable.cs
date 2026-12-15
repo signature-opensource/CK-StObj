@@ -289,7 +289,8 @@ sealed partial class PocoCopyGenerator
         using var region = tB.Region();
 
         // The mutable side: the ToImmutable() of every Poco interface it implements and the constructor from the snapshot.
-        foreach( var i in family.Concat( family.SelectMany( i => i.GetInterfaces() ) ).Distinct() )
+        // Only Poco interfaces: another interface may declare a ToImmutable() of its own.
+        foreach( var i in family.Concat( family.SelectMany( i => i.GetInterfaces() ) ).Distinct().Where( i => typeof( IPoco ).IsAssignableFrom( i ) ) )
         {
             var twin = GetTwin( i );
             if( twin != null )

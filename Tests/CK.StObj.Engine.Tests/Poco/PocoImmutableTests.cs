@@ -539,4 +539,27 @@ public partial class PocoImmutableTests
         m.MapArray.Single()["a"].ShouldBe( [1, 2] );
         m.RecArray.Single().B["b"].ShouldBe( [3] );
     }
+
+    public interface IHasLabel
+    {
+        string ToImmutable() => "label";
+    }
+
+    public partial interface IWithForeignToImmutable : IPoco, IHasLabel
+    {
+        int Value { get; set; }
+    }
+
+    [Test]
+    public async Task only_Poco_interfaces_get_ToImmutable_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( IWithForeignToImmutable ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+
+        var o = d.Create<IWithForeignToImmutable>( w => w.Value = 1 );
+        ((IHasLabel)o).ToImmutable().ShouldBe( "label" );
+        o.ToImmutable().Value.ShouldBe( 1 );
+    }
 }
