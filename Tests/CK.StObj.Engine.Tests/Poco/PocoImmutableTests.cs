@@ -310,23 +310,29 @@ public partial class PocoImmutableTests
 
     public partial interface IWithDefault : IPoco
     {
-        IList<string> Lines { get; }
-        [AutoImplementationClaim] int LineCount => Lines.Count;
+        IList<IItem> Items { get; }
+        [AutoImplementationClaim] int Count => Items.Count;
+        [AutoImplementationClaim] IItem? First => Items.FirstOrDefault();
+        [AutoImplementationClaim] IReadOnlyList<IItem> View => Items.ToArray();
     }
 
     [Test]
-    public async Task twin_properties_without_a_field_are_read_on_a_copy_Async()
+    public async Task twin_properties_with_a_body_run_on_the_read_only_Poco_Async()
     {
         var configuration = TestHelper.CreateDefaultEngineConfiguration();
-        configuration.FirstBinPath.Types.Add( typeof( IWithDefault ) );
+        configuration.FirstBinPath.Types.Add( typeof( IItem ), typeof( IWithDefault ) );
         await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
         var d = auto.Services.GetRequiredService<PocoDirectory>();
 
-        var o = d.Create<IWithDefault>( w => { w.Lines.Add( "a" ); w.Lines.Add( "b" ); } );
+        var o = d.Create<IWithDefault>( w => { w.Items.Add( d.Create<IItem>( x => x.Name = "A" ) ); w.Items.Add( d.Create<IItem>() ); } );
         IImmutableWithDefault i = o.ToImmutable();
-        i.LineCount.ShouldBe( 2 );
-        o.Lines.Add( "c" );
-        i.LineCount.ShouldBe( 2 );
+        i.Count.ShouldBe( 2 );
+        // The twin carries the body: it reads the read-only items, with no copy.
+        i.First.ShouldBeSameAs( i.Items[0] );
+        i.View.Count.ShouldBe( 2 );
+        i.View[0].ShouldBeSameAs( i.Items[0] );
+        o.Items.Clear();
+        i.Count.ShouldBe( 2 );
     }
 
     [CKTypeDefiner]

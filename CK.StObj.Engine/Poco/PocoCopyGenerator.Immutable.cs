@@ -22,6 +22,10 @@ namespace CK.Setup;
 /// not written on the read-only class: that code generator implements the twin's property in the nested class, that it
 /// finds or creates with <c>tB.FindType( "Immutable_CK" ) ?? tB.CreateType( "internal sealed class Immutable_CK" )</c>.
 /// </para>
+/// <para>
+/// A default implemented property is not written either: the source generator copies its body onto the twin, where
+/// it reads the read-only properties.
+/// </para>
 /// </summary>
 sealed partial class PocoCopyGenerator
 {
@@ -311,9 +315,8 @@ sealed partial class PocoCopyGenerator
     static bool KeepsDefault( IPrimaryPocoField f ) => f.FieldAccess == PocoFieldAccessKind.AbstractReadOnly
                                                        && f.Type.Kind != PocoTypeKind.Array;
 
-    bool GenerateImmutableClass( IPrimaryPocoType p )
+    void GenerateImmutableClass( IPrimaryPocoType p )
     {
-        bool success = true;
         var family = p.SecondaryTypes.Select( s => s.Type ).Prepend( p.Type ).ToArray();
         // Run() checked that every Poco interface has its twin.
         var twins = family.Select( i => GetTwin( i )! ).ToArray();
@@ -402,40 +405,15 @@ sealed partial class PocoCopyGenerator
             foreach( var prop in twin.GetProperties( _declaredInstance ) )
             {
                 var f = p.Fields.FirstOrDefault( f => f.Name == prop.Name );
-                var mProp = f == null ? mutable?.GetProperty( prop.Name, _declaredInstance ) : null;
-                // A property claimed by another code generator (no field, no default implementation): that code
-                // generator implements it on the read-only class too.
-                if( mProp?.GetMethod is { IsAbstract: true } ) continue;
+                // No field: a property claimed by another code generator, that implements it on the read-only class
+                // too, or a default implemented property, whose body the twin carries.
+                if( f == null ) continue;
                 tRO.Append( GetTypeName( prop ) ).Space().Append( twinName ).Append( "." ).Append( prop.Name ).Append( " => " );
-                if( f != null && KeepsDefault( f ) )
-                {
-                    // Its default value is null when the twin's type differs (an abstract type of Pocos).
-                    tRO.Append( prop.PropertyType.IsAssignableFrom( f.Type.Type ) ? f.PrivateFieldName : "default" ).Append( ";" ).NewLine();
-                    continue;
-                }
-                if( f != null )
-                {
-                    tRO.Append( f.PrivateFieldName ).Append( ";" ).NewLine();
-                    continue;
-                }
-                // No field, a default implemented property: the mutable property is read on a fresh mutable copy.
-                tRO.Append( "((" ).Append( mutable?.ToCSharpName() ).Append( ")ToMutable_CK())." ).Append( prop.Name );
-                if( mProp != null && mProp.PropertyType != prop.PropertyType )
-                {
-                    if( mProp.PropertyType.IsInterface && GetTwin( mProp.PropertyType ) == prop.PropertyType )
-                    {
-                        tRO.Append( "?.ToImmutable()" );
-                    }
-                    else
-                    {
-                        _monitor.Error( $"Property '{twin:C}.{prop.Name}' has no Poco field and its type differs from '{mutable:C}.{prop.Name}': this is not supported." );
-                        success = false;
-                    }
-                }
-                tRO.Append( ";" ).NewLine();
+                // Its default value is null when the twin's type differs (an abstract type of Pocos).
+                tRO.Append( !KeepsDefault( f ) || prop.PropertyType.IsAssignableFrom( f.Type.Type ) ? f.PrivateFieldName : "default" )
+                   .Append( ";" ).NewLine();
             }
         }
-        return success;
     }
 
     /// <summary>

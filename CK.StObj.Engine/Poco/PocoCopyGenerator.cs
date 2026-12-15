@@ -73,13 +73,13 @@ sealed partial class PocoCopyGenerator
         foreach( var p in primaries )
         {
             GeneratePocoClassSupport( p );
-            success &= GenerateImmutableClass( p );
+            GenerateImmutableClass( p );
         }
         while( _todo.TryDequeue( out var w ) )
         {
             GenerateHelper( w.Kind, w.Type );
         }
-        return success;
+        return true;
     }
 
     void GenerateCloneAny()
