@@ -218,8 +218,12 @@ sealed partial class PocoCopyGenerator
             case ICollectionPocoType { Kind: PocoTypeKind.Array } a:
                 {
                     var item = a.ItemTypes[0];
-                    // The array type name ends with "[]": the item type name is before it.
-                    c.Append( "var c = new " ).Append( target.Substring( 0, target.Length - 2 ) ).Append( "[v.Length];" ).NewLine()
+                    // The array type name ends with "[]": the item type name is before it. When the item is itself an
+                    // array (arrays of arrays are allowed), the size goes before its ranks: new X[v.Length][].
+                    var itemName = target.Substring( 0, target.Length - 2 );
+                    var itemBase = itemName;
+                    while( itemBase.EndsWith( "[]" ) ) itemBase = itemBase.Substring( 0, itemBase.Length - 2 );
+                    c.Append( "var c = new " ).Append( itemBase ).Append( "[v.Length]" ).Append( itemName.Substring( itemBase.Length ) ).Append( ";" ).NewLine()
                      .Append( "for( int i = 0; i < v.Length; ++i ) c[i] = " )
                      .Append( toImmutable ? ToImmutable( item, "v[i]" ) : ToMutable( item, "v[i]" ) ).Append( ";" ).NewLine();
                     break;

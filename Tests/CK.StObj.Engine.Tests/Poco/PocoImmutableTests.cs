@@ -472,4 +472,36 @@ public partial class PocoImmutableTests
         m.RecMap[2]!.Value.B!.Name.ShouldBe( "M" );
         m.RecMap[3].ShouldBeNull();
     }
+
+    public partial interface IWithJagged : IPoco
+    {
+        IItem[][] Jagged { get; set; }
+        IList<(int A, IItem[][] B)> Recs { get; }
+    }
+
+    [Test]
+    public async Task arrays_of_arrays_of_Pocos_are_converted_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( IItem ), typeof( IWithJagged ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+
+        var item = d.Create<IItem>( x => x.Name = "J" );
+        var o = d.Create<IWithJagged>( w =>
+        {
+            w.Jagged = [[item], []];
+            w.Recs.Add( (1, [[d.Create<IItem>( x => x.Name = "R" )]]) );
+        } );
+        IImmutableWithJagged i = o.ToImmutable();
+        i.Jagged[0].Single().ShouldBeAssignableTo<IImmutableItem>()!.Name.ShouldBe( "J" );
+        i.Jagged[1].ShouldBeEmpty();
+        i.Recs.Single().B[0].Single().Name.ShouldBe( "R" );
+
+        IWithJagged m = i.ToMutable();
+        m.Jagged[0].Single().Name.ShouldBe( "J" );
+        m.Jagged[0][0].ShouldNotBeSameAs( item );
+        m.Jagged[1].ShouldBeEmpty();
+        m.Recs.Single().B[0][0].Name.ShouldBe( "R" );
+    }
 }
