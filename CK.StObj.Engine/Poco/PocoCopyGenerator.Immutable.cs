@@ -78,7 +78,8 @@ sealed partial class PocoCopyGenerator
 
     /// <summary>
     /// Writes the <c>D_i</c> read-only dictionary of Pocos: a Dictionary of the read-only class (or of the twin of an
-    /// abstract Poco) that is also the IReadOnlyDictionary of every twin of the family, of its abstractions and of object.
+    /// abstract Poco) that is also the IReadOnlyDictionary of every twin of the family, of its abstractions, of
+    /// IImmutablePoco and of object.
     /// The views are written by the same code as the mutable PocoDictionary_N_CK.
     /// </summary>
     void GenerateImmutableDictionary( ICollectionPocoType d )
@@ -99,7 +100,9 @@ sealed partial class PocoCopyGenerator
         }
         var t = _copierType.CreateType( $"internal sealed class D_{d.Index} : System.Collections.Generic.Dictionary<{k},{actual}>" );
         PocoDirectoryImpl.AppendTGV( t, k );
+        // Like the mutable dictionary's IPoco view: the twin generator maps IPoco to IImmutablePoco.
         foreach( var view in sources.Select( s => GetTwin( s.Type )?.ToCSharpName() )
+                                    .Append( typeof( IImmutablePoco ).ToCSharpName() )
                                     .Where( n => n != null && n != actual )
                                     .Distinct()
                                     .Append( "object" ) )
@@ -402,9 +405,7 @@ sealed partial class PocoCopyGenerator
                 }
                 if( f != null )
                 {
-                    // The twin generator doesn't map IPoco: such a view gets the mutable form, a fresh copy at each read.
-                    tRO.Append( MentionsIPoco( prop.PropertyType ) ? ToMutable( f.Type, f.PrivateFieldName ) : f.PrivateFieldName )
-                       .Append( ";" ).NewLine();
+                    tRO.Append( f.PrivateFieldName ).Append( ";" ).NewLine();
                     continue;
                 }
                 // No field, a default implemented property: the mutable property is read on a fresh mutable copy.
@@ -426,10 +427,6 @@ sealed partial class PocoCopyGenerator
         }
         return success;
     }
-
-    static bool MentionsIPoco( Type t ) => t == typeof( IPoco )
-                                           || (t.IsArray && MentionsIPoco( t.GetElementType()! ))
-                                           || (t.IsGenericType && t.GetGenericArguments().Any( MentionsIPoco ));
 
     /// <summary>
     /// Gets the C# name of the type of a property with its tuple element names: an explicit implementation must
