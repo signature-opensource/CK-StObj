@@ -412,6 +412,8 @@ public partial class PocoImmutableTests
         string Name { get; }
         IReadOnlyDictionary<string, IItem>? Map { get; }
         IReadOnlyList<IPoco>? Pocos { get; }
+        IItem[] Fixed { get; }
+        IItem[]? MaybeFixed { get; }
     }
 
     [Test]
@@ -428,7 +430,10 @@ public partial class PocoImmutableTests
         i.Name.ShouldBe( o.Name );
         i.Map.ShouldBeNull();
         i.Pocos.ShouldBeNull();
+        i.Fixed.ShouldNotBeNull().ShouldBeEmpty();
+        i.MaybeFixed.ShouldBeNull();
         i.ToMutable().Name.ShouldBe( o.Name );
+        i.ToMutable().Fixed.ShouldBeEmpty();
     }
 
     [CKTypeDefiner]
