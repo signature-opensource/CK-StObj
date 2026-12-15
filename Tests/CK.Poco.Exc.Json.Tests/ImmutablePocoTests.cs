@@ -45,4 +45,21 @@ public partial class ImmutablePocoTests
         back.Name.ShouldBe( "N" );
         back.Values.ShouldBe( [1] );
     }
+
+    [Test]
+    public async Task runtime_filters_know_read_only_Pocos_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( CommonPocoJsonSupport ), typeof( IThing ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+        var exchange = auto.Services.GetRequiredService<PocoExchangeService>();
+
+        var ro = d.Create<IThing>().ToImmutable();
+        exchange.RuntimeFilters.ShouldContain( f => f.Contains( ro.GetType() ) );
+        foreach( var f in exchange.RuntimeFilters )
+        {
+            f.Contains( ro.GetType() ).ShouldBe( f.Contains( typeof( IThing ) ) );
+        }
+    }
 }
