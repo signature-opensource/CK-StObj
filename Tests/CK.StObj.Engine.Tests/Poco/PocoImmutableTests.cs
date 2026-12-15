@@ -504,4 +504,34 @@ public partial class PocoImmutableTests
         m.Jagged[1].ShouldBeEmpty();
         m.Recs.Single().B[0][0].Name.ShouldBe( "R" );
     }
+
+    public partial interface IWithArraysOfMaps : IPoco
+    {
+        Dictionary<string, int[]>[] MapArray { get; set; }
+        (int A, Dictionary<string, int[]> B)[] RecArray { get; set; }
+    }
+
+    [Test]
+    public async Task dictionaries_of_collections_are_converted_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( IWithArraysOfMaps ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+
+        var o = d.Create<IWithArraysOfMaps>( w =>
+        {
+            w.MapArray = [new Dictionary<string, int[]> { { "a", [1, 2] } }];
+            w.RecArray = [(1, new Dictionary<string, int[]> { { "b", [3] } })];
+        } );
+        IImmutableWithArraysOfMaps i = o.ToImmutable();
+        i.MapArray.Single()["a"].ShouldBe( [1, 2] );
+        i.RecArray.Single().B["b"].ShouldBe( [3] );
+        o.MapArray[0]["a"][0] = 9;
+        i.MapArray.Single()["a"][0].ShouldBe( 1 );
+
+        IWithArraysOfMaps m = i.ToMutable();
+        m.MapArray.Single()["a"].ShouldBe( [1, 2] );
+        m.RecArray.Single().B["b"].ShouldBe( [3] );
+    }
 }

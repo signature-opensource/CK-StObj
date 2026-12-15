@@ -136,8 +136,9 @@ sealed partial class PocoCopyGenerator
         // An object can hold a Poco: it becomes read-only.
         { Kind: PocoTypeKind.Any } => true,
         ICollectionPocoType { Kind: PocoTypeKind.List or PocoTypeKind.Array } c => Changes( c.ItemTypes[0] ),
-        // In a Poco field, a collection never directly contains a collection: a dictionary changes with its values.
-        ICollectionPocoType { Kind: PocoTypeKind.Dictionary } c => Changes( c.ItemTypes[1] ),
+        // IReadOnlyDictionary is not covariant: a dictionary changes with its values, and when its values are collections
+        // (the twin maps them to their read-only interface). Arrays of arrays and an array root allow nested collections.
+        ICollectionPocoType { Kind: PocoTypeKind.Dictionary } c => Changes( c.ItemTypes[1] ) || Normalize( c.ItemTypes[1] ) is ICollectionPocoType,
         // The twin maps the collections of an anonymous record to their read-only interface.
         IRecordPocoType { IsAnonymous: true } r => r.Fields.Any( f => Changes( f.Type ) || Normalize( f.Type ) is ICollectionPocoType ),
         _ => false
