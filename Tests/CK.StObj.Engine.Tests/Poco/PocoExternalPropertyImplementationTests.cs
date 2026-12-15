@@ -34,6 +34,9 @@ public partial class PocoExternalPropertyImplementationTests
                     {
                         ITypeScope? tB = c.Assembly.Code.Global.FindOrCreateAutoImplementedClass( monitor, c.Assembly.GetPocoStubs().GetPocoClass( poco ) );
                         tB.Append( "public int GlobalSequence => 45343;" );
+                        // A claimed property is also implemented on the read-only class, nested in the Poco class.
+                        var ro = tB.FindType( "Immutable_CK" ) ?? tB.CreateType( "internal sealed class Immutable_CK" );
+                        ro.Append( "int " ).Append( typeof( IImmutablePocoWithSpecialProperty ).ToCSharpName() ).Append( ".GlobalSequence => 45343;" ).NewLine();
                     }
                 }
             }
@@ -56,6 +59,8 @@ public partial class PocoExternalPropertyImplementationTests
         var f = auto.Services.GetRequiredService<IPocoFactory<IPocoWithSpecialProperty>>();
         var o = f.Create();
         o.GlobalSequence.ShouldBe( 45343 );
+        IImmutablePocoWithSpecialProperty i = o.ToImmutable();
+        i.GlobalSequence.ShouldBe( 45343 );
     }
 
 }
