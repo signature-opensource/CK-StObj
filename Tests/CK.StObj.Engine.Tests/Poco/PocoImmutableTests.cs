@@ -562,4 +562,55 @@ public partial class PocoImmutableTests
         ((IHasLabel)o).ToImmutable().ShouldBe( "label" );
         o.ToImmutable().Value.ShouldBe( 1 );
     }
+
+    public partial interface IChain : IPoco
+    {
+        IMiddle Middle { get; }
+        IList<int> Numbers { get; }
+    }
+
+    public partial interface IMiddle : IPoco
+    {
+        ILeaf Leaf { get; }
+        IDictionary<string, IItem> Map { get; }
+    }
+
+    public partial interface ILeaf : IPoco
+    {
+        IList<IItem> Items { get; }
+    }
+
+    [Test]
+    public async Task ToMutable_allocates_no_more_than_Clone_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( IItem ), typeof( IChain ), typeof( IMiddle ), typeof( ILeaf ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+
+        var o = d.Create<IChain>( c =>
+        {
+            c.Numbers.Add( 1 );
+            c.Middle.Map.Add( "a", d.Create<IItem>( x => x.Name = "A" ) );
+            c.Middle.Leaf.Items.Add( d.Create<IItem>( x => x.Name = "L" ) );
+        } );
+        var i = o.ToImmutable();
+        // The first calls compile the code.
+        o.Clone();
+        i.ToMutable();
+
+        var start = System.GC.GetAllocatedBytesForCurrentThread();
+        o.Clone();
+        var clone = System.GC.GetAllocatedBytesForCurrentThread() - start;
+        start = System.GC.GetAllocatedBytesForCurrentThread();
+        var m = i.ToMutable();
+        var toMutable = System.GC.GetAllocatedBytesForCurrentThread() - start;
+
+        // Like Clone(), ToMutable() fills the Pocos and collections of the getter-only properties that the default
+        // constructor created: it doesn't build a second subtree.
+        toMutable.ShouldBeLessThanOrEqualTo( clone );
+        m.Numbers.ShouldBe( new[] { 1 } );
+        m.Middle.Map["a"].Name.ShouldBe( "A" );
+        m.Middle.Leaf.Items.Single().Name.ShouldBe( "L" );
+    }
 }

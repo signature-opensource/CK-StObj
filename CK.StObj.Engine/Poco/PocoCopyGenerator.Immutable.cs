@@ -177,14 +177,15 @@ sealed partial class PocoCopyGenerator
     };
 
     /// <summary>
-    /// Writes the <c>I_i</c> (to read-only) and <c>M_i</c> (to mutable) helpers of a type that changes, and
-    /// <c>IN_i</c> and <c>MN_i</c> for a nullable value type.
+    /// Writes the <c>I_i</c> (to read-only) and <c>M_i</c> (to mutable) helpers of a type that changes,
+    /// <c>IN_i</c> and <c>MN_i</c> for a nullable value type, and <c>MF_i( c, v )</c> that fills the mutable
+    /// collection c with the converted items of v.
     /// </summary>
     void GenerateImmutableHelper( string kind, IPocoType n )
     {
         var c = _copierType;
         bool toImmutable = kind[0] == 'I';
-        // I_i and M_i of a type are always requested together: the support class comes with I_i.
+        // I_i is always requested with M_i or MF_i (the read-only constructor converts every field): the support class comes with I_i.
         if( kind == "I" && n is ICollectionPocoType { Kind: PocoTypeKind.Dictionary } dv && HasViews( dv ) )
         {
             GenerateImmutableDictionary( dv );
@@ -193,7 +194,16 @@ sealed partial class PocoCopyGenerator
         string tImmutable = ImmutableTypeName( n );
         string source = toImmutable ? tMutable : tImmutable;
         string target = toImmutable ? tImmutable : tMutable;
-        if( kind.Length == 2 )
+        if( kind == "MF" )
+        {
+            // Fills the mutable collection c with the converted items of v.
+            c.Append( "internal static void MF_" ).Append( n.Index ).Append( "( " ).Append( tMutable ).Append( " c, " ).Append( tImmutable ).Append( " v )" )
+             .OpenBlock();
+            AppendAdds( (ICollectionPocoType)n );
+            c.CloseBlock();
+            return;
+        }
+        if( kind is "IN" or "MN" )
         {
             c.Append( "internal static " ).Append( target ).Append( "? " ).Append( kind ).Append( "_" ).Append( n.Index )
              .Append( "( " ).Append( source ).Append( "? v ) => v.HasValue ? " ).Append( Request( kind.Substring( 0, 1 ), n ) )
@@ -234,31 +244,36 @@ sealed partial class PocoCopyGenerator
                      .Append( toImmutable ? ToImmutable( item, "v[i]" ) : ToMutable( item, "v[i]" ) ).Append( ";" ).NewLine();
                     break;
                 }
-            case ICollectionPocoType { Kind: PocoTypeKind.List } l:
-                {
-                    var item = l.ItemTypes[0];
-                    c.Append( "var c = new " ).Append( target ).Append( "();" ).NewLine()
-                     .Append( "foreach( var e in v ) c.Add( " )
-                     .Append( toImmutable ? ToImmutable( item, "e" ) : ToMutable( item, "e" ) ).Append( " );" ).NewLine();
-                    break;
-                }
-            case ICollectionPocoType { Kind: PocoTypeKind.Dictionary } d:
-                {
-                    var value = d.ItemTypes[1];
-                    c.Append( "var c = new " ).Append( target ).Append( "();" ).NewLine()
-                     .Append( "foreach( var kv in v ) c.Add( kv.Key, " )
-                     .Append( toImmutable
-                                ? ToImmutable( value, "kv.Value" )
-                                : ToMutable( value, $"(({ImmutableTypeName( value )})kv.Value)" ) )
-                     .Append( " );" ).NewLine();
-                    break;
-                }
+            case ICollectionPocoType { Kind: PocoTypeKind.List or PocoTypeKind.Dictionary } coll:
+                c.Append( "var c = new " ).Append( target ).Append( "();" ).NewLine();
+                if( toImmutable ) AppendAdds( coll );
+                else c.Append( Request( "MF", n ) ).Append( "( c, v );" ).NewLine();
+                break;
             default:
                 Throw.NotSupportedException( $"Immutable conversion of '{n}'." );
                 break;
         }
         c.Append( "return c;" )
          .CloseBlock();
+
+        void AppendAdds( ICollectionPocoType coll )
+        {
+            if( coll.Kind == PocoTypeKind.Dictionary )
+            {
+                var value = coll.ItemTypes[1];
+                c.Append( "foreach( var kv in v ) c.Add( kv.Key, " )
+                 .Append( toImmutable
+                            ? ToImmutable( value, "kv.Value" )
+                            : ToMutable( value, $"(({ImmutableTypeName( value )})kv.Value)" ) )
+                 .Append( " );" ).NewLine();
+            }
+            else
+            {
+                var item = coll.ItemTypes[0];
+                c.Append( "foreach( var e in v ) c.Add( " )
+                 .Append( toImmutable ? ToImmutable( item, "e" ) : ToMutable( item, "e" ) ).Append( " );" ).NewLine();
+            }
+        }
     }
 
     void GenerateImmutableAny()
@@ -304,12 +319,34 @@ sealed partial class PocoCopyGenerator
             }
         }
         tB.Append( "internal Immutable_CK ToImmutable_CK() => new Immutable_CK( this );" ).NewLine();
-        tB.Append( "internal " ).Append( tB.Name ).Append( "( Immutable_CK o ) : this()" )
+        tB.Append( "internal " ).Append( tB.Name ).Append( "( Immutable_CK o ) : this() => CopyFrom_CK( o );" ).NewLine();
+        // Like CopyFrom_CK( X_CK o ): the Pocos and collections of the getter-only properties, created by the default
+        // constructor, are filled in place.
+        tB.Append( "internal void CopyFrom_CK( Immutable_CK o )" )
           .OpenBlock();
         foreach( var f in p.Fields )
         {
-            if( f.FieldAccess == PocoFieldAccessKind.AbstractReadOnly ) continue;
-            tB.Append( f.PrivateFieldName ).Append( " = " ).Append( ToMutable( f.Type, "o." + f.PrivateFieldName ) ).Append( ";" ).NewLine();
+            switch( f.FieldAccess )
+            {
+                case PocoFieldAccessKind.AbstractReadOnly:
+                    break;
+                case PocoFieldAccessKind.MutableReference:
+                    var n = Normalize( f.Type );
+                    if( n is IPrimaryPocoType )
+                    {
+                        tB.Append( "((" ).Append( n.ImplTypeName ).Append( ")" ).Append( f.PrivateFieldName ).Append( ").CopyFrom_CK( o." )
+                          .Append( f.PrivateFieldName ).Append( " );" ).NewLine();
+                    }
+                    else
+                    {
+                        tB.Append( _copier ).Append( "." ).Append( Request( Changes( n ) ? "MF" : "F", n ) ).Append( "( " )
+                          .Append( f.PrivateFieldName ).Append( ", o." ).Append( f.PrivateFieldName ).Append( " );" ).NewLine();
+                    }
+                    break;
+                default:
+                    tB.Append( f.PrivateFieldName ).Append( " = " ).Append( ToMutable( f.Type, "o." + f.PrivateFieldName ) ).Append( ";" ).NewLine();
+                    break;
+            }
         }
         tB.CloseBlock();
 

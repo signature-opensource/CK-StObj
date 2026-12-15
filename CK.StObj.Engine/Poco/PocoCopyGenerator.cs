@@ -361,6 +361,7 @@ sealed partial class PocoCopyGenerator
             case "M":
             case "IN":
             case "MN":
+            case "MF":
                 GenerateImmutableHelper( kind, n );
                 break;
             default:
