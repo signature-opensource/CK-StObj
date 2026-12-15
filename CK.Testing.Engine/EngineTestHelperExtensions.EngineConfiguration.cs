@@ -15,7 +15,8 @@ namespace CK.Testing;
 public static partial class EngineTestHelperExtensions
 {
     /// <summary>
-    /// Calls the <see cref="CKEngine.RunAsync(EngineConfiguration, IActivityMonitor)"/> on the <see cref="Monitoring.IMonitorTestHelperCore.Monitor"/>.
+    /// Calls the <see cref="CKEngine.RunAsync(EngineConfiguration, IActivityMonitor)"/> on the <see cref="Monitoring.IMonitorTestHelperCore.Monitor"/>,
+    /// with the configuration of the AppContext of the test (see <see cref="EnsureAppContextConfiguration(EngineConfiguration)"/>).
     /// </summary>
     /// <param name="configuration">This configuration.</param>
     /// <returns>The engine result.</returns>
@@ -29,7 +30,7 @@ public static partial class EngineTestHelperExtensions
         //  - The code that computes the SHA1 based on the generated code can be removed.
         //  - Finding an external StObjMap is easy (File.Exists in the AppContext.BaseDirectory). 
         configuration.GeneratedAssemblyName = EngineConfiguration.GeneratedAssemblyNamePrefix + DateTime.UtcNow.ToString( ".yMMdHHmsfffff" );
-        var r = await configuration.RunAsync( TestHelper.Monitor ).ConfigureAwait( false );
+        var r = await configuration.RunAsync( TestHelper.Monitor, appContextConfiguration: GetAppContextConfiguration( configuration ) ).ConfigureAwait( false );
         r.ShouldNotBeNull( "The configuration is invalid." );
         return r!;
     }

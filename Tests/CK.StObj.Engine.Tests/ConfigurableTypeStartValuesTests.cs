@@ -147,6 +147,35 @@ public class ConfigurableTypeStartValuesTests
         services.Services.GetRequiredService<StartValuesReader>().NameSeen.ShouldBe( "Configured", "Applied before any ConfigureServices." );
     }
 
+    // A configurable real object with a required key: the engine creates it before its configuration (the attribute, not
+    // the C# required keyword).
+    [ConfigurableRealObject( "TestRequired" )]
+    public class RequiredServer : IConfigurableRealObject
+    {
+        [ConfigurationRequired]
+        public string Name { get; init; } = "";
+
+        public int Port { get; init; } = 80;
+    }
+
+    [Test]
+    public async Task a_configurable_real_object_without_its_section_keeps_its_values_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( RequiredServer ) );
+        var map = (await configuration.RunSuccessfullyAsync()).LoadMap();
+        // A host configuration without its section (a test host that keeps the values of its setup): no required key is missing.
+        await using( var services = map.CreateAutomaticServices( startupServices: Startup( new Dictionary<string, string?> { ["Other"] = "x" } ) ) )
+        {
+            var server = services.Services.GetRequiredService<RequiredServer>();
+            server.Name.ShouldBe( "" );
+            server.Port.ShouldBe( 80 );
+        }
+        // A section that lacks a required key.
+        await configuration.GetFailedAutomaticServicesAsync( "'TestRequired:Name' is required.",
+                                                             startupServices: Startup( new Dictionary<string, string?> { ["TestRequired:Port"] = "8" } ) );
+    }
+
     [Test]
     public async Task an_invalid_start_value_of_a_real_object_fails_the_configuration_of_the_services_Async()
     {

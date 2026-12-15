@@ -139,6 +139,7 @@ public static class SharedEngine
     public static async Task ResetAsync( EngineConfiguration? engineConfiguration = null )
     {
         _configuration = engineConfiguration?.Clone();
+        if( engineConfiguration != null ) EngineTestHelperExtensions.CopyAppContextConfiguration( engineConfiguration, _configuration! );
         _runResult = null;
         _getEngineLevel = _runLevel = null;
         await ResetMapAsync();

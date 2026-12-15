@@ -9,7 +9,9 @@ namespace CK.Setup;
 /// Gives the configurable real objects and the configurable singletons of an App (see
 /// <see cref="ConfigurableRealObjectAttribute"/> and <see cref="ConfigurableSingletonAttribute"/>) their start values:
 /// the generated code reads the section of each one (the root key <c>"X"</c> of the configuration of the host: its
-/// name) and sets its properties (the values that are not configured keep their initializer).
+/// name) and sets its properties (the values that are not configured keep their initializer). A configurable real object
+/// without its section keeps its values: it exists before its configuration, its required keys are required in a
+/// section only.
 /// <list type="bullet">
 ///   <item>
 ///   A configurable real object is created by the map before the host's configuration exists: its values are set on
@@ -100,9 +102,10 @@ sealed class ConfigurableTypeStartValues
                 }
                 var instance = $"(({c.Type.ToGlobalTypeName()})_stObjs[{leaf.IndexOrdered}].FinalImplementation.Implementation)";
                 if( !models.TryGetDescriptionFor( monitor, c.Type, instance, out var description ) ) return;
-                // The instance exists: without configuration it keeps its initializers.
-                apply.Append( "if( root != null ) global::CK.Core.ConfigurationModelReader.TryRead( " ).Append( description ).Append( "," ).NewLine()
-                     .Append( "    new global::CK.Core.ImmutableConfigurationSection?[] { root.GetSection( " ).AppendSourceString( c.Name ).Append( " ) }," ).NewLine()
+                // The instance exists before its configuration: without its section (a host that doesn't configure it, a
+                // test host that keeps the values of its setup) it keeps its values, and its required keys are not missing.
+                apply.Append( "if( root?.TryGetSection( " ).AppendSourceString( c.Name ).Append( " ) is { } s" ).Append( leaf.IndexOrdered ).Append( " ) global::CK.Core.ConfigurationModelReader.TryRead( " ).Append( description ).Append( "," ).NewLine()
+                     .Append( "    new global::CK.Core.ImmutableConfigurationSection?[] { s" ).Append( leaf.IndexOrdered ).Append( " }," ).NewLine()
                      .Append( "    " ).AppendSourceString( c.Name ).Append( "," ).NewLine()
                      .Append( "    collector );" ).NewLine();
             }
