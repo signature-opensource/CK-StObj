@@ -55,16 +55,30 @@ sealed partial class PocoCopyGenerator
 
     /// <summary>
     /// Gets whether the CK.Abstractions source generator maps <paramref name="t"/> to another type on a twin: a named
-    /// record that holds such a type needs a twin. An object is not mapped. (The same rule as the generator's
-    /// RecordTwins.NeedsTwin: a cycle goes through a collection, that stops the recursion.)
+    /// record that holds such a type needs a twin. An object is not mapped, a read-only collection (IReadOnlyList…) is
+    /// mapped when its items are. The same rule as the generator's RecordTwins.NeedsTwin, with the same cycle guard: a
+    /// named record already being visited doesn't decide.
     /// </summary>
-    static bool TwinMaps( IPocoType t ) => Normalize( t ) switch
+    static bool TwinMaps( IPocoType t ) => TwinMaps( t, null );
+
+    static bool TwinMaps( IPocoType t, HashSet<IPocoType>? visiting ) => Normalize( t ) switch
     {
         IPrimaryPocoType or IAbstractPocoType => true,
-        ICollectionPocoType c => !c.IsAbstractReadOnly,
-        IRecordPocoType r => r.Fields.Any( f => TwinMaps( f.Type ) ),
+        ICollectionPocoType c => !c.IsAbstractReadOnly || c.ItemTypes.Any( i => TwinMaps( i, visiting ) ),
+        IRecordPocoType { IsAnonymous: true } r => r.Fields.Any( f => TwinMaps( f.Type, visiting ) ),
+        IRecordPocoType r => Visit( r, ref visiting, v => r.Fields.Any( f => TwinMaps( f.Type, v ) ) ),
         _ => false
     };
+
+    // The cycle guard of TwinMaps and Changes: a record reaches itself only through a collection.
+    static bool Visit( IRecordPocoType r, ref HashSet<IPocoType>? visiting, Func<HashSet<IPocoType>, bool> fields )
+    {
+        visiting ??= new HashSet<IPocoType>();
+        if( !visiting.Add( r.NonNullable ) ) return false;
+        var result = fields( visiting );
+        visiting.Remove( r.NonNullable );
+        return result;
+    }
 
     /// <summary>
     /// Gets the twin of a named record that needs one, or null.
@@ -180,21 +194,24 @@ sealed partial class PocoCopyGenerator
     /// <summary>
     /// Gets whether the read-only form of <paramref name="t"/> needs another conversion than <see cref="Clone"/>.
     /// </summary>
-    static bool Changes( IPocoType t ) => Normalize( t ) switch
+    static bool Changes( IPocoType t ) => Changes( t, null );
+
+    static bool Changes( IPocoType t, HashSet<IPocoType>? visiting ) => Normalize( t ) switch
     {
         IPrimaryPocoType or IAbstractPocoType => true,
         // An object can hold a Poco: it becomes read-only.
         { Kind: PocoTypeKind.Any } => true,
         // A list of reference types becomes an array.
-        ICollectionPocoType { Kind: PocoTypeKind.List } c => HeldAsArray( c ) || Changes( c.ItemTypes[0] ),
-        ICollectionPocoType { Kind: PocoTypeKind.Array } c => Changes( c.ItemTypes[0] ),
+        ICollectionPocoType { Kind: PocoTypeKind.List } c => HeldAsArray( c ) || Changes( c.ItemTypes[0], visiting ),
+        ICollectionPocoType { Kind: PocoTypeKind.Array } c => Changes( c.ItemTypes[0], visiting ),
         // IReadOnlyDictionary is not covariant: a dictionary changes with its values, and when its values are collections
         // (the twin maps them to their read-only interface). Arrays of arrays and an array root allow nested collections.
-        ICollectionPocoType { Kind: PocoTypeKind.Dictionary } c => Changes( c.ItemTypes[1] ) || Normalize( c.ItemTypes[1] ) is ICollectionPocoType,
+        ICollectionPocoType { Kind: PocoTypeKind.Dictionary } c => Changes( c.ItemTypes[1], visiting ) || Normalize( c.ItemTypes[1] ) is ICollectionPocoType,
         // The twin maps the collections of an anonymous record to their read-only interface.
-        IRecordPocoType { IsAnonymous: true } r => r.Fields.Any( f => Changes( f.Type ) || Normalize( f.Type ) is ICollectionPocoType ),
-        // A named record changes to its twin, or in place when it has no twin but holds a value that changes (an object).
-        IRecordPocoType r => GetNeededRecordTwin( r ) != null || r.Fields.Any( f => Changes( f.Type ) ),
+        IRecordPocoType { IsAnonymous: true } r => r.Fields.Any( f => Changes( f.Type, visiting ) || Normalize( f.Type ) is ICollectionPocoType ),
+        // A named record changes to its twin, or in place when it has no twin but holds a value that changes (an object,
+        // a read-only list of strings).
+        IRecordPocoType r => GetNeededRecordTwin( r ) != null || Visit( r, ref visiting, v => r.Fields.Any( f => Changes( f.Type, v ) ) ),
         _ => false
     };
 
@@ -296,6 +313,15 @@ sealed partial class PocoCopyGenerator
                      .Append( toImmutable ? ToImmutable( item, "v[i]" ) : ToMutable( item, "v[i]" ) ).Append( ";" ).NewLine();
                     break;
                 }
+            // Back from read-only, a read-only collection (a record's IReadOnlyList…) becomes a List or a Dictionary.
+            case ICollectionPocoType { Kind: PocoTypeKind.List or PocoTypeKind.Dictionary, IsAbstractReadOnly: true } ro when !toImmutable:
+                c.Append( "var c = new " )
+                 .Append( ro.Kind == PocoTypeKind.List
+                            ? $"System.Collections.Generic.List<{ro.ItemTypes[0].CSharpName}>"
+                            : $"System.Collections.Generic.Dictionary<{ro.ItemTypes[0].CSharpName},{ro.ItemTypes[1].CSharpName}>" )
+                 .Append( "();" ).NewLine();
+                AppendAdds( ro );
+                break;
             case ICollectionPocoType { Kind: PocoTypeKind.List or PocoTypeKind.Dictionary } coll:
                 c.Append( "var c = new " ).Append( target ).Append( "();" ).NewLine();
                 if( toImmutable ) AppendAdds( coll );
@@ -324,15 +350,17 @@ sealed partial class PocoCopyGenerator
                 c.Append( " };" ).NewLine();
                 return;
             }
-            c.Append( hasTwin ? $"var c = new {target}();" : "var c = v;" ).NewLine();
+            // default: a record may have required members, that are all assigned below.
+            c.Append( hasTwin ? $"var c = default({target});" : "var c = v;" ).NewLine();
             foreach( var f in r.Fields )
             {
                 if( !hasTwin && !Changes( f.Type ) ) continue;
                 c.Append( "c." ).Append( f.Name ).Append( " = " )
                  .Append( toImmutable
                             ? ToImmutable( f.Type, $"v.{f.Name}" )
-                            // The member of the twin is typed as the twin declares it.
-                            : ToMutable( f.Type, hasTwin ? $"(({ImmutableTypeName( f.Type )})v.{f.Name})" : $"v.{f.Name}" ) )
+                            // The member of the twin is typed as the twin declares it; without twin, the field holds
+                            // the read-only form that I_i wrote.
+                            : ToMutable( f.Type, $"(({ImmutableTypeName( f.Type )})v.{f.Name})" ) )
                  .Append( ";" ).NewLine();
             }
             c.Append( "return c;" ).NewLine();

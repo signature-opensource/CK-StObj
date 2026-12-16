@@ -133,4 +133,89 @@ public partial class PocoImmutableTests
         configuration.FirstBinPath.Types.Add( host );
         await configuration.GetFailedAutomaticServicesAsync( "Record 'OldRec.Rec' needs a read-only twin and has none" );
     }
+    // Read-only collection members: converted like the other collections, rebuilt as a List or a Dictionary.
+    public record struct Names( IReadOnlyList<string> Values );
+    public record struct Owned( IReadOnlyList<IItem> Items, IReadOnlyDictionary<string, IItem> ByName );
+    public record struct Node( string Name, IReadOnlyList<Node> Children );
+    public record struct WithRequired
+    {
+        public required List<string> Tags { get; set; }
+    }
+
+    public partial interface IWithReadOnlyMembers : IPoco
+    {
+        IList<Names> AllNames { get; }
+        IList<Owned> AllOwned { get; }
+    }
+
+    [Test]
+    public async Task named_records_with_read_only_collections_are_converted_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( IItem ), typeof( IWithReadOnlyMembers ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+
+        var names = new List<string> { "n" };
+        var items = new List<IItem> { d.Create<IItem>( x => x.Name = "A" ) };
+        var byName = new Dictionary<string, IItem> { ["k"] = d.Create<IItem>( x => x.Name = "K" ) };
+        var o = d.Create<IWithReadOnlyMembers>( w =>
+        {
+            w.AllNames.Add( new Names( names ) );
+            w.AllOwned.Add( new Owned( items, byName ) );
+        } );
+        IImmutableWithReadOnlyMembers i = o.ToImmutable();
+        // No twin for Names: its list is converted in place.
+        i.AllNames.Single().Values.ShouldNotBeSameAs( names );
+        names.Add( "later" );
+        i.AllNames.Single().Values.ShouldBe( ["n"] );
+        // Owned holds Pocos: its twin holds the read-only Pocos.
+        i.AllOwned.Single().Items.Single().ShouldNotBeAssignableTo<IItem>();
+        i.AllOwned.Single().Items.Single().Name.ShouldBe( "A" );
+        i.AllOwned.Single().ByName["k"].ShouldNotBeAssignableTo<IItem>();
+        i.AllOwned.Single().ByName["k"].Name.ShouldBe( "K" );
+
+        IWithReadOnlyMembers m = i.ToMutable();
+        m.AllNames.Single().Values.ShouldBe( ["n"] );
+        m.AllOwned.Single().Items.Single().ShouldBeAssignableTo<IItem>()!.Name.ShouldBe( "A" );
+        m.AllOwned.Single().ByName["k"].ShouldBeAssignableTo<IItem>()!.Name.ShouldBe( "K" );
+    }
+
+    public partial interface IWithNodes : IPoco
+    {
+        IList<Node> Roots { get; }
+    }
+
+    [Test]
+    public async Task a_record_that_reaches_itself_through_a_read_only_list_round_trips_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( IWithNodes ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+
+        var o = d.Create<IWithNodes>( w => w.Roots.Add( new Node( "root", new List<Node> { new Node( "leaf", new List<Node>() ) } ) ) );
+        IImmutableWithNodes i = o.ToImmutable();
+        i.Roots.Single().Children.Single().Name.ShouldBe( "leaf" );
+        i.ToMutable().Roots.Single().Children.Single().Name.ShouldBe( "leaf" );
+    }
+
+    public partial interface IWithRequired : IPoco
+    {
+        IList<WithRequired> AllRequired { get; }
+    }
+
+    [Test]
+    public async Task a_record_with_a_required_member_round_trips_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( IWithRequired ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+
+        var o = d.Create<IWithRequired>( w => w.AllRequired.Add( new WithRequired { Tags = ["t"] } ) );
+        IImmutableWithRequired i = o.ToImmutable();
+        i.AllRequired.Single().Tags.ShouldBe( ["t"] );
+        i.ToMutable().AllRequired.Single().Tags.ShouldBe( ["t"] );
+    }
 }
