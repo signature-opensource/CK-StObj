@@ -1,4 +1,3 @@
-using CK.Setup;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,10 +10,10 @@ namespace CK.Core;
 /// and <see cref="IPocoImporterFactory"/>.
 /// </summary>
 /// <remarks>
-/// Registration of this service triggers the availability of the engine Poco serialization service
-/// that exposes the standard names for the set of all serializable poco types.
+/// This service brings the serialization layer of the engine (see <see cref="PocoExchangeEngineAttribute"/>): the
+/// standard names of the serializable Poco types and the run time filters (<see cref="RuntimeFilters"/>).
 /// </remarks>
-[ContextBoundDelegation( "CK.Setup.PocoSerializableServiceEngineImpl, CK.Poco.Exchange.Engine" )]
+[PocoExchangeEngine]
 public class PocoExchangeService : ISingletonAutoService
 {
     readonly IPocoDirectoryExchangeGenerated _pocoDirectory;
