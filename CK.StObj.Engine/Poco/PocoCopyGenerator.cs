@@ -59,8 +59,6 @@ sealed partial class PocoCopyGenerator
     {
         using var _ = _monitor.OpenInfo( "Generating the Poco copy support." );
         _copierType.GeneratedByComment().NewLine();
-        GenerateCloneAny();
-        GenerateImmutableAny();
         var primaries = _typeSystem.AllTypes.OfType<IPrimaryPocoType>().Where( t => !t.IsNullable ).ToList();
         // The CK.Abstractions source generator declares the typed ToImmutable() of every Poco interface it compiles.
         bool success = true;
@@ -77,6 +75,8 @@ sealed partial class PocoCopyGenerator
             success = false;
         }
         if( !success ) return false;
+        GenerateCloneAny();
+        GenerateImmutableAny();
         foreach( var p in primaries )
         {
             GeneratePocoClassSupport( p );
@@ -106,7 +106,8 @@ sealed partial class PocoCopyGenerator
                            .Append( Clone( t, $"(({t.ImplTypeName})v)" ) ).Append( ";" ).NewLine();
             }
         }
-        _copierType.Append( "case -1: throw new System.InvalidOperationException( $\"Unable to copy a '{v.GetType()}': it is not a registered Poco compliant type.\" );" ).NewLine()
+        // A read-only collection or record (the read-only form of a value held by an object) can't change: it is shared.
+        _copierType.Append( "case -1: if( ReadOnlyTypes.ContainsKey( v.GetType() ) ) return v; throw new System.InvalidOperationException( $\"Unable to copy a '{v.GetType()}': it is not a registered Poco compliant type.\" );" ).NewLine()
                    .Append( "default: return v;" )
                    .CloseBlock()
                    .CloseBlock();

@@ -290,12 +290,8 @@ sealed partial class PocoCopyGenerator
                 {
                     var item = a.ItemTypes[0];
                     var length = a.Kind == PocoTypeKind.Array ? "Length" : "Count";
-                    // The array type name ends with "[]": the item type name is before it. When the item is itself an
-                    // array (arrays of arrays are allowed), the size goes before its ranks: new X[v.Length][].
-                    var itemName = target.Substring( 0, target.Length - 2 );
-                    var itemBase = itemName;
-                    while( itemBase.EndsWith( "[]" ) ) itemBase = itemBase.Substring( 0, itemBase.Length - 2 );
-                    c.Append( "var c = new " ).Append( itemBase ).Append( "[v." ).Append( length ).Append( "]" ).Append( itemName.Substring( itemBase.Length ) ).Append( ";" ).NewLine()
+                    // The array type name ends with "[]": the item type name is before it.
+                    c.Append( "var c = new " ).Append( NewArray( target.Substring( 0, target.Length - 2 ), $"v.{length}" ) ).Append( ";" ).NewLine()
                      .Append( "for( int i = 0; i < v." ).Append( length ).Append( "; ++i ) c[i] = " )
                      .Append( toImmutable ? ToImmutable( item, "v[i]" ) : ToMutable( item, "v[i]" ) ).Append( ";" ).NewLine();
                     break;
@@ -362,19 +358,176 @@ sealed partial class PocoCopyGenerator
         }
     }
 
+    /// <summary>
+    /// Writes <c>ToImmutableAny</c> and <c>ToMutableAny</c>: a Poco held by an object becomes its read-only class, a
+    /// collection becomes a read-only collection of its final type (an <c>O_i</c> class, or the <c>D_i</c> of a dictionary
+    /// of Pocos), a record that changes becomes its twin form (boxed). <c>ReadOnlyTypes</c> maps the read-only types back
+    /// to their final type: <c>ToMutableAny</c> rebuilds the exact type, and <c>CloneAny</c> shares them.
+    /// </summary>
     void GenerateImmutableAny()
     {
-        // shortcut: a collection held by an object is copied by CloneAny: its Pocos stay mutable (version 1 limit).
-        _copierType.Append( """
-                            internal static object? ToImmutableAny( object? v ) => v switch
-                            {
-                                null => null,
-                                IPoco p => p.ToImmutable(),
-                                IImmutablePoco => v,
-                                _ => CloneAny( v )
-                            };
-                            internal static object? ToMutableAny( object? v ) => v is IImmutablePoco r ? r.ToMutable() : CloneAny( v );
-                            """ ).NewLine();
+        var c = _copierType;
+        // The read-only form of each final type that has one: the first (lowest index) of the final types that share a
+        // form is rebuilt by ToMutableAny (only anonymous records can share one: (List<string>,int) and (string[],int)).
+        var forms = new Dictionary<string, IPocoType>();
+        c.Append( "internal static object? ToImmutableAny( object? v )" )
+         .OpenBlock()
+         .Append( "switch( v )" )
+         .OpenBlock()
+         .Append( "case null: return null;" ).NewLine()
+         .Append( "case IPoco p: return p.ToImmutable();" ).NewLine()
+         .Append( "case IImmutablePoco: return v;" )
+         .CloseBlock()
+         .Append( "switch( CK.Core.PocoDirectory_CK.NonNullableFinalTypes.GetValueOrDefault( v.GetType(), -1 ) )" )
+         .OpenBlock();
+        foreach( var t in _typeSystem.NonNullableFinalTypes )
+        {
+            var form = t switch
+            {
+                ICollectionPocoType coll => GenerateReadOnlyCollection( coll ),
+                IRecordPocoType r when Changes( r ) => ImmutableTypeName( r ),
+                _ => null
+            };
+            if( form == null ) continue;
+            var mutable = $"(({t.ImplTypeName})v)";
+            c.Append( "case " ).Append( t.Index ).Append( ": return " )
+             .Append( form.StartsWith( "O_" ) ? $"new {form}( {mutable} )" : ToImmutable( t, mutable ) ).Append( ";" ).NewLine();
+            if( !forms.TryAdd( form, t ) )
+            {
+                _monitor.Warn( $"Final types '{forms[form].CSharpName}' and '{t.CSharpName}' have the same read-only form '{form}': in an object, ToMutable() rebuilds a '{forms[form].CSharpName}'." );
+            }
+        }
+        c.Append( "default: return CloneAny( v );" )
+         .CloseBlock()
+         .CloseBlock();
+
+        c.Append( "internal static object? ToMutableAny( object? v )" )
+         .OpenBlock()
+         .Append( "if( v == null ) return null;" ).NewLine()
+         .Append( "if( v is IImmutablePoco poco ) return poco.ToMutable();" ).NewLine()
+         .Append( "switch( ReadOnlyTypes.GetValueOrDefault( v.GetType(), -1 ) )" )
+         .OpenBlock();
+        foreach( var (form, t) in forms )
+        {
+            c.Append( "case " ).Append( t.Index ).Append( ":" ).OpenBlock();
+            switch( t )
+            {
+                case ICollectionPocoType { Kind: PocoTypeKind.List or PocoTypeKind.Array } coll:
+                    {
+                        var item = coll.ItemTypes[0];
+                        c.Append( "var o = (" ).Append( form ).Append( ")v;" ).NewLine();
+                        // The final type may be a generated class (a list of Pocos): like M_i, new() then Add.
+                        if( coll.Kind == PocoTypeKind.List )
+                        {
+                            c.Append( "var c = new " ).Append( t.ImplTypeName ).Append( "();" ).NewLine()
+                             .Append( "foreach( var e in o ) c.Add( " ).Append( ToMutable( item, "e" ) ).Append( " );" ).NewLine();
+                        }
+                        else
+                        {
+                            // The array type name ends with "[]": the item type name is before it.
+                            c.Append( "var c = new " ).Append( NewArray( t.ImplTypeName.Substring( 0, t.ImplTypeName.Length - 2 ), "o.Count" ) ).Append( ";" ).NewLine()
+                             .Append( "for( int i = 0; i < o.Count; ++i ) c[i] = " ).Append( ToMutable( item, "o[i]" ) ).Append( ";" ).NewLine();
+                        }
+                        c.Append( "return c;" ).NewLine();
+                        break;
+                    }
+                case ICollectionPocoType { Kind: PocoTypeKind.HashSet }:
+                    c.Append( "var c = new " ).Append( t.ImplTypeName ).Append( "();" ).NewLine()
+                     .Append( "foreach( var e in (" ).Append( form ).Append( ")v ) c.Add( e );" ).NewLine()
+                     .Append( "return c;" ).NewLine();
+                    break;
+                case ICollectionPocoType { Kind: PocoTypeKind.Dictionary } dict when !HasViews( dict ):
+                    {
+                        var value = dict.ItemTypes[1];
+                        c.Append( "var o = (" ).Append( form ).Append( ")v;" ).NewLine()
+                         .Append( "var c = new " ).Append( t.ImplTypeName ).Append( "();" ).NewLine()
+                         .Append( "foreach( var kv in o ) c.Add( kv.Key, " ).Append( ToMutable( value, $"(({ImmutableTypeName( value )})kv.Value)" ) ).Append( " );" ).NewLine()
+                         .Append( "return c;" ).NewLine();
+                        break;
+                    }
+                default:
+                    // A dictionary of Pocos (its D_i) or a record.
+                    c.Append( "return " ).Append( ToMutable( t, $"(({form})v)" ) ).Append( ";" ).NewLine();
+                    break;
+            }
+            c.CloseBlock();
+        }
+        c.Append( "default: return CloneAny( v );" )
+         .CloseBlock()
+         .CloseBlock();
+
+        c.Append( "internal static readonly Dictionary<Type,int> ReadOnlyTypes = new Dictionary<Type,int>( " ).Append( forms.Count ).Append( " ) {" ).NewLine();
+        foreach( var (form, t) in forms )
+        {
+            c.Append( "{typeof(" ).Append( form ).Append( ")," ).Append( t.Index ).Append( "}," ).NewLine();
+        }
+        c.Append( "};" ).NewLine();
+    }
+
+    /// <summary>
+    /// Writes the <c>O_i</c> read-only form of a final collection type held by an object, and returns its name (relative
+    /// to the copier class). A dictionary of Pocos uses the <c>D_i</c> of the properties, that gives every view of its values.
+    /// </summary>
+    string? GenerateReadOnlyCollection( ICollectionPocoType t )
+    {
+        string name = $"O_{t.Index}";
+        string mutable = t.ImplTypeName;
+        ITypeScope o;
+        switch( t.Kind )
+        {
+            case PocoTypeKind.List or PocoTypeKind.Array:
+                {
+                    var item = t.ItemTypes[0];
+                    var tro = ImmutableTypeName( item );
+                    var length = t.Kind == PocoTypeKind.Array ? "Length" : "Count";
+                    o = _copierType.CreateType( $"internal sealed class {name} : System.Collections.ObjectModel.ReadOnlyCollection<{tro}>" );
+                    o.Append( "internal " ).Append( name ).Append( "( " ).Append( mutable ).Append( " v ) : base( Convert( v ) ) {}" ).NewLine()
+                     .Append( "static " ).Append( tro ).Append( "[] Convert( " ).Append( mutable ).Append( " v )" )
+                     .OpenBlock()
+                     .Append( "var c = new " ).Append( NewArray( tro, $"v.{length}" ) ).Append( ";" ).NewLine()
+                     .Append( "for( int i = 0; i < v." ).Append( length ).Append( "; ++i ) c[i] = " ).Append( ToImmutable( item, "v[i]" ) ).Append( ";" ).NewLine()
+                     .Append( "return c;" )
+                     .CloseBlock();
+                    return name;
+                }
+            case PocoTypeKind.HashSet:
+                {
+                    // The items of a set are read-only compliant: a copy of the set is enough.
+                    var item = t.ItemTypes[0].ImplTypeName;
+                    o = _copierType.CreateType( $"internal sealed class {name} : System.Collections.ObjectModel.ReadOnlySet<{item}>" );
+                    o.Append( "internal " ).Append( name ).Append( "( " ).Append( mutable ).Append( " v ) : base( new System.Collections.Generic.HashSet<" ).Append( item ).Append( ">( v ) ) {}" ).NewLine();
+                    return name;
+                }
+            case PocoTypeKind.Dictionary when HasViews( t ):
+                return ImmutableTypeName( t );
+            case PocoTypeKind.Dictionary:
+                {
+                    var value = t.ItemTypes[1];
+                    var inner = $"System.Collections.Generic.Dictionary<{t.ItemTypes[0].ImplTypeName},{TwinTypeName( value )}>";
+                    o = _copierType.CreateType( $"internal sealed class {name} : System.Collections.ObjectModel.ReadOnlyDictionary<{t.ItemTypes[0].ImplTypeName},{TwinTypeName( value )}>" );
+                    o.Append( "internal " ).Append( name ).Append( "( " ).Append( mutable ).Append( " v ) : base( Convert( v ) ) {}" ).NewLine()
+                     .Append( "static " ).Append( inner ).Append( " Convert( " ).Append( mutable ).Append( " v )" )
+                     .OpenBlock()
+                     .Append( "var c = new " ).Append( inner ).Append( "( v.Count );" ).NewLine()
+                     .Append( "foreach( var kv in v ) c.Add( kv.Key, " ).Append( ToImmutable( value, "kv.Value" ) ).Append( " );" ).NewLine()
+                     .Append( "return c;" )
+                     .CloseBlock();
+                    return name;
+                }
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// Gets the "new" expression of an array of <paramref name="size"/> items: when the item is itself an array (arrays
+    /// of arrays are allowed), the size goes before its ranks: <c>new X[size][]</c>.
+    /// </summary>
+    static string NewArray( string itemName, string size )
+    {
+        var itemBase = itemName;
+        while( itemBase.EndsWith( "[]" ) ) itemBase = itemBase.Substring( 0, itemBase.Length - 2 );
+        return $"{itemBase}[{size}]{itemName.Substring( itemBase.Length )}";
     }
 
     /// <summary>
