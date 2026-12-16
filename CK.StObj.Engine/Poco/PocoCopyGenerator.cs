@@ -69,6 +69,13 @@ sealed partial class PocoCopyGenerator
             _monitor.Error( $"Poco interface '{i.ToCSharpName()}' has no immutable twin: it declares no ToImmutable(). Its assembly '{i.Assembly.GetName().Name}' must be compiled with the CK.Abstractions source generator." );
             success = false;
         }
+        // The CK.Abstractions source generator writes the twin of a record in the record's assembly, when a Poco of
+        // this assembly uses it or when it has [GenerateImmutable].
+        foreach( var r in _typeSystem.AllTypes.OfType<IRecordPocoType>().Where( r => !r.IsNullable && !r.IsAnonymous && TwinMaps( r ) && GetRecordTwin( r.Type ) == null ) )
+        {
+            _monitor.Error( $"Record '{r.Type.ToCSharpName()}' needs a read-only twin and has none: add [GenerateImmutable] to it in its assembly '{r.Type.Assembly.GetName().Name}'." );
+            success = false;
+        }
         if( !success ) return false;
         foreach( var p in primaries )
         {

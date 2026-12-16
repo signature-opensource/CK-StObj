@@ -42,6 +42,36 @@ sealed partial class PocoCopyGenerator
     static Type? GetMutable( Type twin ) => twin.GetMethod( nameof( IImmutablePoco.ToMutable ), _declaredInstance, Type.EmptyTypes )?.ReturnType;
 
     /// <summary>
+    /// Gets the read-only twin <c>ImmutableX</c> of a named record <c>X</c>: the CK.Abstractions source generator writes it
+    /// in the record's assembly, in its namespace or its containing type.
+    /// </summary>
+    static Type? GetRecordTwin( Type record )
+    {
+        var name = "Immutable" + record.Name;
+        return record.DeclaringType != null
+                ? record.DeclaringType.GetNestedType( name, BindingFlags.Public | BindingFlags.NonPublic )
+                : record.Assembly.GetType( record.Namespace == null ? name : record.Namespace + "." + name );
+    }
+
+    /// <summary>
+    /// Gets whether the CK.Abstractions source generator maps <paramref name="t"/> to another type on a twin: a named
+    /// record that holds such a type needs a twin. An object is not mapped. (The same rule as the generator's
+    /// RecordTwins.NeedsTwin: a cycle goes through a collection, that stops the recursion.)
+    /// </summary>
+    static bool TwinMaps( IPocoType t ) => Normalize( t ) switch
+    {
+        IPrimaryPocoType or IAbstractPocoType => true,
+        ICollectionPocoType c => !c.IsAbstractReadOnly,
+        IRecordPocoType r => r.Fields.Any( f => TwinMaps( f.Type ) ),
+        _ => false
+    };
+
+    /// <summary>
+    /// Gets the twin of a named record that needs one, or null.
+    /// </summary>
+    static Type? GetNeededRecordTwin( IRecordPocoType r ) => !r.IsAnonymous && TwinMaps( r ) ? GetRecordTwin( r.NonNullable.Type ) : null;
+
+    /// <summary>
     /// Gets the C# name of the read-only class of a Poco family: it is nested in the Poco class.
     /// </summary>
     internal static string ImmutableClassName( IPrimaryPocoType p ) => p.ImplTypeName + ".Immutable_CK";
@@ -140,6 +170,8 @@ sealed partial class PocoCopyGenerator
             case IRecordPocoType { IsAnonymous: true } r:
                 var tuple = $"({string.Join( ",", r.Fields.Select( f => TwinTypeName( f.Type ) ) )})";
                 return t.IsNullable ? tuple + "?" : tuple;
+            case IRecordPocoType r when GetNeededRecordTwin( r ) is Type twin:
+                return t.IsNullable ? twin.ToCSharpName() + "?" : twin.ToCSharpName();
             default:
                 return t.ImplTypeName;
         }
@@ -161,6 +193,8 @@ sealed partial class PocoCopyGenerator
         ICollectionPocoType { Kind: PocoTypeKind.Dictionary } c => Changes( c.ItemTypes[1] ) || Normalize( c.ItemTypes[1] ) is ICollectionPocoType,
         // The twin maps the collections of an anonymous record to their read-only interface.
         IRecordPocoType { IsAnonymous: true } r => r.Fields.Any( f => Changes( f.Type ) || Normalize( f.Type ) is ICollectionPocoType ),
+        // A named record changes to its twin, or in place when it has no twin but holds a value that changes (an object).
+        IRecordPocoType r => GetNeededRecordTwin( r ) != null || r.Fields.Any( f => Changes( f.Type ) ),
         _ => false
     };
 
@@ -228,9 +262,14 @@ sealed partial class PocoCopyGenerator
         c.Append( "internal static " ).Append( target ).Append( " " ).Append( kind ).Append( "_" ).Append( n.Index )
          .Append( "( " ).Append( source ).Append( " v )" )
          .OpenBlock();
+        if( n is IRecordPocoType { IsAnonymous: false } named )
+        {
+            AppendNamedRecord( named );
+            c.CloseBlock();
+            return;
+        }
         if( n is IRecordPocoType r )
         {
-            Throw.DebugAssert( "A named record doesn't change.", r.IsAnonymous );
             c.Append( "return (" );
             foreach( var f in r.Fields )
             {
@@ -272,6 +311,36 @@ sealed partial class PocoCopyGenerator
         }
         c.Append( "return c;" )
          .CloseBlock();
+
+        // To its twin: new ImmutableX { F = … }; back: a new X, then each field. A record without twin is converted in
+        // place: only the fields that change are assigned (the other ones are immutable values).
+        void AppendNamedRecord( IRecordPocoType r )
+        {
+            bool hasTwin = GetNeededRecordTwin( r ) != null;
+            if( hasTwin && toImmutable )
+            {
+                c.Append( "return new " ).Append( target ).Append( " {" );
+                foreach( var f in r.Fields )
+                {
+                    if( f.Index > 0 ) c.Append( "," );
+                    c.Append( " " ).Append( f.Name ).Append( " = " ).Append( ToImmutable( f.Type, $"v.{f.Name}" ) );
+                }
+                c.Append( " };" ).NewLine();
+                return;
+            }
+            c.Append( hasTwin ? $"var c = new {target}();" : "var c = v;" ).NewLine();
+            foreach( var f in r.Fields )
+            {
+                if( !hasTwin && !Changes( f.Type ) ) continue;
+                c.Append( "c." ).Append( f.Name ).Append( " = " )
+                 .Append( toImmutable
+                            ? ToImmutable( f.Type, $"v.{f.Name}" )
+                            // The member of the twin is typed as the twin declares it.
+                            : ToMutable( f.Type, hasTwin ? $"(({ImmutableTypeName( f.Type )})v.{f.Name})" : $"v.{f.Name}" ) )
+                 .Append( ";" ).NewLine();
+            }
+            c.Append( "return c;" ).NewLine();
+        }
 
         void AppendAdds( ICollectionPocoType coll )
         {
