@@ -347,6 +347,23 @@ public partial class PocoImmutableTests
     public partial interface IWithPocoMap : IPoco { IReadOnlyDictionary<string, IPoco> Map { get; } }
     public partial interface IResolvePocoMap : IWithPocoMap { new IDictionary<string, IItem> Map { get; } }
 
+    [CKTypeDefiner]
+    public partial interface IGenericBase<T> : IPoco { }
+
+    public partial interface IWithNamedTupleBase : IGenericBase<(int A, string B)> { }
+
+    [Test]
+    public async Task a_generic_base_with_a_named_tuple_argument_compiles_Async()
+    {
+        // The explicit implementations of IGenericBase<(int A, string B)> and of its twin must repeat the names (CS0540).
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( IWithNamedTupleBase ) );
+        await using var auto = (await configuration.RunSuccessfullyAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+        IImmutableGenericBase<(int A, string B)> i = d.Create<IWithNamedTupleBase>().ToImmutable();
+        i.ToMutable().ShouldBeAssignableTo<IWithNamedTupleBase>();
+    }
+
     [Test]
     public async Task twin_views_typed_IPoco_hold_the_read_only_Pocos_Async()
     {

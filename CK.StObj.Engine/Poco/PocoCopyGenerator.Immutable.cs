@@ -576,12 +576,19 @@ sealed partial class PocoCopyGenerator
 
         // The mutable side: the ToImmutable() of every Poco interface it implements and the constructor from the snapshot.
         // Only Poco interfaces: another interface may declare a ToImmutable() of its own.
-        foreach( var i in family.Concat( family.SelectMany( i => i.GetInterfaces() ) ).Distinct().Where( i => typeof( IPoco ).IsAssignableFrom( i ) ) )
+        var interfaces = family.Concat( family.SelectMany( i => i.GetInterfaces() ) ).Distinct().Where( i => typeof( IPoco ).IsAssignableFrom( i ) ).ToArray();
+        // The tuple element names of the generic bases, that Type doesn't carry: the immutable generator writes them in a
+        // [PocoGenericBase] of the interface that lists the base. The twin of a base has the same arguments.
+        var baseNames = interfaces.SelectMany( i => i.GetCustomAttributes<PocoGenericBaseAttribute>( false ) )
+                                  .GroupBy( a => a.GenericBase )
+                                  .ToDictionary( g => g.Key, g => (IList<string?>)g.MaxBy( a => a.TupleNames.Length )!.TupleNames );
+        foreach( var i in interfaces )
         {
             var twin = GetTwin( i );
             if( twin != null )
             {
-                tB.Append( twin.ToCSharpName() ).Space().Append( i.ToCSharpName() ).Append( ".ToImmutable() => ToImmutable_CK();" ).NewLine();
+                baseNames.TryGetValue( i, out var names );
+                tB.Append( GetTypeName( twin, names ) ).Space().Append( GetTypeName( i, names ) ).Append( ".ToImmutable() => ToImmutable_CK();" ).NewLine();
             }
         }
         tB.Append( "internal Immutable_CK ToImmutable_CK() => new Immutable_CK( this );" ).NewLine();
@@ -646,11 +653,13 @@ sealed partial class PocoCopyGenerator
                             .Distinct();
         foreach( var twin in allTwins )
         {
-            var twinName = twin.ToCSharpName();
             var mutable = GetMutable( twin );
+            IList<string?>? names = null;
+            if( mutable != null ) baseNames.TryGetValue( mutable, out names );
+            var twinName = GetTypeName( twin, names );
             if( mutable != null )
             {
-                tRO.Append( mutable.ToCSharpName() ).Space().Append( twinName ).Append( ".ToMutable() => ToMutable_CK();" ).NewLine();
+                tRO.Append( GetTypeName( mutable, names ) ).Space().Append( twinName ).Append( ".ToMutable() => ToMutable_CK();" ).NewLine();
             }
             foreach( var prop in twin.GetProperties( _declaredInstance ) )
             {
@@ -670,13 +679,19 @@ sealed partial class PocoCopyGenerator
     /// Gets the C# name of the type of a property with its tuple element names: an explicit implementation must
     /// repeat them (CS8141) and <see cref="Type"/> doesn't carry them.
     /// </summary>
-    static string GetTypeName( PropertyInfo prop )
+    static string GetTypeName( PropertyInfo prop ) => GetTypeName( prop.PropertyType, prop.GetCustomAttribute<TupleElementNamesAttribute>()?.TransformNames );
+
+    /// <summary>
+    /// Gets the C# name of a type with the tuple element names that the compiler lists in pre-order (in a
+    /// <see cref="TupleElementNamesAttribute"/> or a <see cref="PocoGenericBaseAttribute"/>): an explicit implementation
+    /// must repeat them (CS8141, CS0540).
+    /// </summary>
+    static string GetTypeName( Type type, IList<string?>? names )
     {
-        var names = prop.GetCustomAttribute<TupleElementNamesAttribute>()?.TransformNames;
-        if( names == null ) return prop.PropertyType.ToCSharpName();
+        if( names == null || names.Count == 0 ) return type.ToCSharpName();
         var b = new StringBuilder();
         int idx = 0;
-        AppendTypeName( b, prop.PropertyType, names, ref idx );
+        AppendTypeName( b, type, names, ref idx );
         return b.ToString();
 
         // The names are in pre-order: a value tuple's own element names come before the ones of its elements.
