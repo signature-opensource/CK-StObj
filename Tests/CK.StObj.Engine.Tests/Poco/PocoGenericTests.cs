@@ -37,14 +37,12 @@ public partial class PocoGenericTests
     [CKTypeDefiner]
     public partial interface IBuggy<T1, T2> : IPoco { }
 
-    public partial interface IWillFail : IBuggy<string, int> { }
+    public partial interface IUsesBuggy : IBuggy<string, int> { }
 
     [Test]
-    public void generic_AbstractTypes_must_expose_the_parameter_type_property()
+    public void a_generic_definition_needs_no_static_property()
     {
-        TestHelper.GetFailedCollectorResult( [typeof( IWillFail )],
-            "Generic interface 'CK.StObj.Engine.Tests.Poco.PocoGenericTests.IBuggy<T1,T2>' must define '[AutoImplementationClaim] public static T1 T1Type => default!;' property. This is required for type analysis.",
-            "Generic interface 'CK.StObj.Engine.Tests.Poco.PocoGenericTests.IBuggy<T1,T2>' must define '[AutoImplementationClaim] public static T2 T2Type => default!;' property. This is required for type analysis." );
+        TestHelper.GetSuccessfulCollectorResult( [typeof( IUsesBuggy )] );
     }
 
     public partial interface ITopCommand : ICommand<object> { }
@@ -382,8 +380,6 @@ public partial class PocoGenericTests
 
     public partial interface IInput<in TInput> : IAbstractInput
     {
-        [AutoImplementationClaim]
-        static public TInput TInputType => default!;
     }
 
     public partial interface IIntInput : IInput<int> { }

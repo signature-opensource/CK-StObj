@@ -181,7 +181,6 @@ public partial class PocoTypeSetTests
 
     public partial interface ICommand<out TResult> : IAbstractCommand
     {
-        [AutoImplementationClaim] public static TResult TResultType => default!;
     }
 
     public partial interface IStupidCommand : ICommand<IStupidCommandResult>
