@@ -33,7 +33,7 @@ namespace CK.Setup;
 /// is not supported.
 /// </para>
 /// </summary>
-sealed class PocoCopyGenerator
+sealed partial class PocoCopyGenerator
 {
     const string _copier = "CK.Core.PocoCopier_CK";
 
@@ -59,10 +59,28 @@ sealed class PocoCopyGenerator
     {
         using var _ = _monitor.OpenInfo( "Generating the Poco copy support." );
         _copierType.GeneratedByComment().NewLine();
+        var primaries = _typeSystem.AllTypes.OfType<IPrimaryPocoType>().Where( t => !t.IsNullable ).ToList();
+        // The CK.Abstractions source generator declares the typed ToImmutable() of every Poco interface it compiles.
+        bool success = true;
+        foreach( var i in primaries.SelectMany( p => p.SecondaryTypes.Select( s => s.Type ).Prepend( p.Type ) ).Where( i => GetTwin( i ) == null ) )
+        {
+            _monitor.Error( $"Poco interface '{i.ToCSharpName()}' has no immutable twin: it declares no ToImmutable(). Its assembly '{i.Assembly.GetName().Name}' must be compiled with the CK.Abstractions source generator." );
+            success = false;
+        }
+        // The CK.Abstractions source generator writes the twin of a record in the record's assembly, when a Poco of
+        // this assembly uses it or when it has [GenerateImmutable].
+        foreach( var r in _typeSystem.AllTypes.OfType<IRecordPocoType>().Where( r => !r.IsNullable && !r.IsAnonymous && TwinMaps( r ) && GetRecordTwin( r.Type ) == null ) )
+        {
+            _monitor.Error( $"Record '{r.Type.ToCSharpName()}' needs a read-only twin and has none: add [GenerateImmutable] to it in its assembly '{r.Type.Assembly.GetName().Name}'." );
+            success = false;
+        }
+        if( !success ) return false;
         GenerateCloneAny();
-        foreach( var p in _typeSystem.AllTypes.OfType<IPrimaryPocoType>().Where( t => !t.IsNullable ) )
+        GenerateImmutableAny();
+        foreach( var p in primaries )
         {
             GeneratePocoClassSupport( p );
+            GenerateImmutableClass( p );
         }
         while( _todo.TryDequeue( out var w ) )
         {
@@ -76,6 +94,8 @@ sealed class PocoCopyGenerator
         _copierType.Append( "internal static object? CloneAny( object? v )" )
                    .OpenBlock()
                    .Append( "if( v == null ) return null;" ).NewLine()
+                   // A read-only Poco is not a final type: it can't change, it is shared.
+                   .Append( "if( v is IImmutablePoco ) return v;" ).NewLine()
                    .Append( "switch( CK.Core.PocoDirectory_CK.NonNullableFinalTypes.GetValueOrDefault( v.GetType(), -1 ) )" )
                    .OpenBlock();
         foreach( var t in _typeSystem.NonNullableFinalTypes )
@@ -86,7 +106,8 @@ sealed class PocoCopyGenerator
                            .Append( Clone( t, $"(({t.ImplTypeName})v)" ) ).Append( ";" ).NewLine();
             }
         }
-        _copierType.Append( "case -1: throw new System.InvalidOperationException( $\"Unable to copy a '{v.GetType()}': it is not a registered Poco compliant type.\" );" ).NewLine()
+        // A read-only collection or record (the read-only form of a value held by an object) can't change: it is shared.
+        _copierType.Append( "case -1: if( ReadOnlyTypes.ContainsKey( v.GetType() ) ) return v; throw new System.InvalidOperationException( $\"Unable to copy a '{v.GetType()}': it is not a registered Poco compliant type.\" );" ).NewLine()
                    .Append( "default: return v;" )
                    .CloseBlock()
                    .CloseBlock();
@@ -352,6 +373,13 @@ sealed class PocoCopyGenerator
                     c.CloseBlock();
                     break;
                 }
+            case "I":
+            case "M":
+            case "IN":
+            case "MN":
+            case "MF":
+                GenerateImmutableHelper( kind, n );
+                break;
             default:
                 Throw.NotSupportedException( kind );
                 break;

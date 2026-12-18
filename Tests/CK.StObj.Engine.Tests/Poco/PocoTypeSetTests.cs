@@ -12,16 +12,16 @@ namespace CK.StObj.Engine.Tests.Poco;
 
 
 [TestFixture]
-public class PocoTypeSetTests
+public partial class PocoTypeSetTests
 {
-    public interface IEmptyPoco : IPoco
+    public partial interface IEmptyPoco : IPoco
     {
     }
 
     public record struct NamedRecord( Guid UId, string Name );
 
     [RegisterPocoType( typeof( List<NamedRecord> ) )]
-    public interface IPoco1 : IPoco
+    public partial interface IPoco1 : IPoco
     {
         string Name { get; set; }
         int Age { get; set; }
@@ -86,7 +86,7 @@ public class PocoTypeSetTests
     }
 
     public record struct WithNormalized( int Id, NormalizedCultureInfo Culture );
-    public interface ITestNormalizedCultureInfo : IPoco
+    public partial interface ITestNormalizedCultureInfo : IPoco
     {
         ref WithNormalized N { get; }
     }
@@ -130,7 +130,7 @@ public class PocoTypeSetTests
         }
     }
 
-    public interface ITestNullNormalizedCultureInfo : IPoco
+    public partial interface ITestNullNormalizedCultureInfo : IPoco
     {
         ref WithNormalized? N { get; }
     }
@@ -175,28 +175,27 @@ public class PocoTypeSetTests
     }
 
     [CKTypeSuperDefiner]
-    public interface IAbstractCommand : IPoco
+    public partial interface IAbstractCommand : IPoco
     {
     }
 
-    public interface ICommand<out TResult> : IAbstractCommand
-    {
-        [AutoImplementationClaim] public static TResult TResultType => default!;
-    }
-
-    public interface IStupidCommand : ICommand<IStupidCommandResult>
+    public partial interface ICommand<out TResult> : IAbstractCommand
     {
     }
 
-    public interface IStupidCommandResult : IPoco
+    public partial interface IStupidCommand : ICommand<IStupidCommandResult>
     {
     }
 
-    public interface IStupidCommandMore : ICommand<IStupidCommandResultMore>
+    public partial interface IStupidCommandResult : IPoco
     {
     }
 
-    public interface IStupidCommandResultMore : IStupidCommandResult
+    public partial interface IStupidCommandMore : ICommand<IStupidCommandResultMore>
+    {
+    }
+
+    public partial interface IStupidCommandResultMore : IStupidCommandResult
     {
     }
 

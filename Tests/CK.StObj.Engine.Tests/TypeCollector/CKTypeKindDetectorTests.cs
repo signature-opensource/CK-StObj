@@ -8,7 +8,7 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Service.TypeCollector;
 
 [TestFixture]
-public class CKTypeKindDetectorTests
+public partial class CKTypeKindDetectorTests
 {
     public class Nop { }
 
@@ -28,6 +28,18 @@ public class CKTypeKindDetectorTests
         a.GetValidKind( TestHelper.Monitor, typeof( Serv ) ).ShouldBe( CKTypeKind.IsAutoService );
         a.GetValidKind( TestHelper.Monitor, typeof( Scoped ) ).ShouldBe( CKTypeKind.IsAutoService | CKTypeKind.IsScoped );
         a.GetValidKind( TestHelper.Monitor, typeof( Singleton ) ).ShouldBe( CKTypeKind.IsAutoService | CKTypeKind.IsSingleton );
+    }
+
+    public partial interface IThePoco : IPoco { int Value { get; set; } }
+
+    [Test]
+    public void IPoco_is_detected_even_if_it_has_members()
+    {
+        // IPoco declares ToImmutable(): it is not a member-less marker interface.
+        typeof( IPoco ).GetMembers().ShouldNotBeEmpty();
+        var a = new CKTypeKindDetector();
+        a.GetRawKind( TestHelper.Monitor, typeof( IPoco ) ).ShouldBe( CKTypeKind.IsPoco | CKTypeKind.IsDefiner );
+        (a.GetRawKind( TestHelper.Monitor, typeof( IThePoco ) ) & CKTypeKind.IsPoco).ShouldBe( CKTypeKind.IsPoco );
     }
 
     public class SpecObj : Obj { }
@@ -111,14 +123,14 @@ public class CKTypeKindDetectorTests
     /// </summary>
     public interface INotPossible0 : IRealObject, IAutoService { }
     public interface INotPossible1 : IScopedAutoService, ISingletonAutoService { }
-    public interface INotPossible2 : IScopedAutoService, IPoco { }
-    public interface INotPossible3 : IRealObject, IPoco { }
-    public interface INotPossible4 : IAutoService, IPoco { }
+    public partial interface INotPossible2 : IScopedAutoService, IPoco { }
+    public partial interface INotPossible3 : IRealObject, IPoco { }
+    public partial interface INotPossible4 : IAutoService, IPoco { }
 
 
     public class NotPossible0 : ScopedDefiner, IRealObject { }
     public class NotPossible1 : ScopedDefinerLevel2, IRealObject { }
-    public class NotPossible2 : IPoco { }
+    public class NotPossible2 : IPoco { public IImmutablePoco ToImmutable() => throw new NotImplementedException(); }
 
     [Test]
     public void conflict_detection()

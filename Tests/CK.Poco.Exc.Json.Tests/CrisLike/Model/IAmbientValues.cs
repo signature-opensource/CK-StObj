@@ -7,6 +7,6 @@ namespace CK.CrisLike;
 /// to a Client/Server context: the <see cref="IAmbientValuesCollectCommand"/> sent to
 /// the endpoint returns the values.
 /// </summary>
-public interface IAmbientValues : IPoco
+public partial interface IAmbientValues : IPoco
 {
 }

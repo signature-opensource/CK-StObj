@@ -8,7 +8,7 @@ namespace CK.CrisLike;
 /// Extends the basic <see cref="ICommandAuthUnsafe"/> to add the <see cref="ActualActorId"/> field.
 /// </summary>
 [CKTypeDefiner]
-public interface ICommandAuthImpersonation : ICommandAuthUnsafe
+public partial interface ICommandAuthImpersonation : ICommandAuthUnsafe
 {
     /// <summary>
     /// Gets or sets the actual actor identifier: the one that is connected, regardless of any impersonation.

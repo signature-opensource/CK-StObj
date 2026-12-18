@@ -9,11 +9,11 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.Poco.Exc.Json.Tests;
 
 [TestFixture]
-public class RecordTests
+public partial class RecordTests
 {
     public record struct Thing( string Name, int Count );
 
-    public interface IWithRecord : IPoco
+    public partial interface IWithRecord : IPoco
     {
         ref Thing Hop { get; }
     }
@@ -39,7 +39,7 @@ public class RecordTests
         o2.Hop.ShouldBe( new Thing( "Albert", 3712 ) );
     }
 
-    public interface IWithNullableRecord : IPoco
+    public partial interface IWithNullableRecord : IPoco
     {
         ref Thing? Hop { get; }
     }

@@ -16,7 +16,7 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Poco;
 
 [TestFixture]
-public class TypeSystemTests
+public partial class TypeSystemTests
 {
     public enum AnEnum { Value }
 
@@ -24,25 +24,25 @@ public class TypeSystemTests
     // This is currently ignored: an AbstractPoco has no use of an ExternalName, its CSharpName is always used.
     // TODO: this should be an error.
     [ExternalName( "IGNORED" )]
-    public interface ILinkedListPart : IPoco
+    public partial interface ILinkedListPart : IPoco
     {
         ILinkedListPart? Next { get; set; }
 
         AnEnum AnEnum { get; set; }
     }
 
-    public interface IPartWithAnonymous : ILinkedListPart
+    public partial interface IPartWithAnonymous : ILinkedListPart
     {
         ref (int Count, string Name) Anonymous { get; }
     }
 
     [ExternalName( "ExternalNameForPartWithRecAnonymous" )]
-    public interface IPartWithRecAnonymous : ILinkedListPart
+    public partial interface IPartWithRecAnonymous : ILinkedListPart
     {
         ref (int Count, string Name, (int Count, string Name) Inside) RecAnonymous { get; }
     }
 
-    public interface IWithList : ILinkedListPart
+    public partial interface IWithList : ILinkedListPart
     {
         IList<(int Count, string Name)> Thing { get; }
     }
@@ -52,7 +52,7 @@ public class TypeSystemTests
 
     public static NamedRec GetNamedRec => default;
 
-    public interface IWithAllBasicTypes : IPoco
+    public partial interface IWithAllBasicTypes : IPoco
     {
         // 6 basic reference types.
         object? PObject { get; set; } // Must be nullable to have a valid default value.
@@ -167,7 +167,7 @@ public class TypeSystemTests
 
     public record struct EmptyRec();
 
-    public interface IValidEmptyRec : IPoco
+    public partial interface IValidEmptyRec : IPoco
     {
         ref EmptyRec R { get; }
     }
@@ -205,7 +205,7 @@ public class TypeSystemTests
     {
     }
 
-    public interface IInvalidEmptyEnum : IPoco
+    public partial interface IInvalidEmptyEnum : IPoco
     {
         EmptyEnum Invalid { get; set; }
     }
@@ -224,7 +224,7 @@ public class TypeSystemTests
 
 
     [CKTypeDefiner]
-    public interface IAbstractPoco : IPoco
+    public partial interface IAbstractPoco : IPoco
     {
         IWithList? Optional { get; }
 
@@ -233,21 +233,21 @@ public class TypeSystemTests
         int Power { get; }
     }
 
-    public interface IWillHaveOnlyRequired : IAbstractPoco
+    public partial interface IWillHaveOnlyRequired : IAbstractPoco
     {
     }
 
-    public interface IWithPower : IAbstractPoco
+    public partial interface IWithPower : IAbstractPoco
     {
         new int Power { get; set; }
     }
 
-    public interface IWithOptional : IAbstractPoco
+    public partial interface IWithOptional : IAbstractPoco
     {
         new IWithList? Optional { get; set; }
     }
 
-    public interface IWithAll : IAbstractPoco
+    public partial interface IWithAll : IAbstractPoco
     {
         new int Power { get; set; }
         new IWithList? Optional { get; set; }

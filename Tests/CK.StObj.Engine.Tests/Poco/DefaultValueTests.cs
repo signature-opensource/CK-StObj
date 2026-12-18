@@ -14,15 +14,15 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Poco;
 
 [TestFixture]
-public class DefaultValueTests
+public partial class DefaultValueTests
 {
-    public interface IThing : IPoco
+    public partial interface IThing : IPoco
     {
         [DefaultValue( 3712 )]
         int Power { get; set; }
     }
 
-    public interface IThingHolder : IPoco
+    public partial interface IThingHolder : IPoco
     {
         IThing Value { get; }
     }

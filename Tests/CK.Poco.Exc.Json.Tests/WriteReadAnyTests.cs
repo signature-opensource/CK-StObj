@@ -17,7 +17,7 @@ public partial class WriteReadAnyTests
 {
 
     [ExternalName( "SomeType" )]
-    public interface ISomeTypes : IPoco
+    public partial interface ISomeTypes : IPoco
     {
         int[] Value { get; set; }
         IList<ISomeTypes> Friends { get; }
@@ -90,7 +90,7 @@ public partial class WriteReadAnyTests
     }
 
     [CKTypeDefiner]
-    public interface ICommand : IPoco
+    public partial interface ICommand : IPoco
     {
         public static ICommand CreateRandom( PocoDirectory directory, Random r )
         {
@@ -102,7 +102,7 @@ public partial class WriteReadAnyTests
         }
     }
 
-    public interface IBatchCommand : ICommand
+    public partial interface IBatchCommand : ICommand
     {
         IList<ICommand> Commands { get; }
         IList<ICommand> OtherCommands { get; }
@@ -122,7 +122,7 @@ public partial class WriteReadAnyTests
     }
 
     [CKTypeDefiner]
-    public interface IMission : IPoco
+    public partial interface IMission : IPoco
     {
         string MissionId { get; set; }
 
@@ -141,12 +141,12 @@ public partial class WriteReadAnyTests
     }
 
     [CKTypeDefiner]
-    public interface ICanBeRequiredMission : IMission
+    public partial interface ICanBeRequiredMission : IMission
     {
         bool Required { get; set; }
     }
 
-    public interface IMissionCommand : ICommand
+    public partial interface IMissionCommand : ICommand
     {
         IMission? Mission { get; set; }
 
@@ -156,7 +156,7 @@ public partial class WriteReadAnyTests
         }
     }
 
-    public interface IMultiMission : IMission
+    public partial interface IMultiMission : IMission
     {
         IDictionary<string, IMission> Missions { get; }
 
@@ -175,7 +175,7 @@ public partial class WriteReadAnyTests
         }
     }
 
-    public interface IMultiMission2 : IMission
+    public partial interface IMultiMission2 : IMission
     {
         IDictionary<string, IMission> Missions { get; }
 
@@ -203,7 +203,7 @@ public partial class WriteReadAnyTests
         }
     }
 
-    public interface IOrder : IPoco
+    public partial interface IOrder : IPoco
     {
         IList<(string Ref, int Quantity)> Lines { get; }
 
@@ -222,7 +222,7 @@ public partial class WriteReadAnyTests
         }
     }
 
-    public interface IDestination : IPoco
+    public partial interface IDestination : IPoco
     {
         object? Destination { get; set; }
 
@@ -241,7 +241,7 @@ public partial class WriteReadAnyTests
         };
     }
 
-    public interface IDispatchMission : IMission
+    public partial interface IDispatchMission : IMission
     {
         IDestination Destination { get; }
         IOrder Order { get; }
@@ -257,11 +257,11 @@ public partial class WriteReadAnyTests
         }
     }
 
-    public interface ITotallySimpleMission : IMission
+    public partial interface ITotallySimpleMission : IMission
     {
     }
 
-    public interface IVerySimpleMission : ITotallySimpleMission
+    public partial interface IVerySimpleMission : ITotallySimpleMission
     {
         [DefaultValue( "A very simple mission" )]
         string SimpleMissionName { get; set; }
@@ -275,7 +275,7 @@ public partial class WriteReadAnyTests
         }
     }
 
-    public interface ISimpleMission : IVerySimpleMission, ICanBeRequiredMission
+    public partial interface ISimpleMission : IVerySimpleMission, ICanBeRequiredMission
     {
         IDestination Destination { get; }
 
@@ -298,7 +298,7 @@ public partial class WriteReadAnyTests
         FillRandom( directory, r, m.SomeTypes );
     }
 
-    public interface IPickingMission : ICanBeRequiredMission
+    public partial interface IPickingMission : ICanBeRequiredMission
     {
         IList<IDispatchMission> DispatchMissions { get; }
 

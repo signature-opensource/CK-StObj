@@ -3,6 +3,6 @@ using CK.Core;
 namespace CK.StObj.Engine.Tests.CrisLike;
 
 [CKTypeDefiner]
-public interface ICommandAuthNormal : ICommandAuthUnsafe
+public partial interface ICommandAuthNormal : ICommandAuthUnsafe
 {
 }

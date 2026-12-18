@@ -9,9 +9,9 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Poco;
 
 [TestFixture]
-public class PocoWithGlobalizationTypesTests
+public partial class PocoWithGlobalizationTypesTests
 {
-    public interface IWithGlobalization : IPoco
+    public partial interface IWithGlobalization : IPoco
     {
         // Default must be NormalizedCultureInfo.CodeDefault.
         ExtendedCultureInfo ExtendedCultureInfo { get; set; }

@@ -10,10 +10,10 @@ using static CK.Testing.MonitorTestHelper;
 
 namespace CK.StObj.Engine.Tests.Poco.AbstractImplTests;
 
-public class MultiDictionaryImplementationTests : CommonTypes
+public partial class MultiDictionaryImplementationTests : CommonTypes
 {
     [CKTypeDefiner]
-    public interface IWithDictionary : IPoco
+    public partial interface IWithDictionary : IPoco
     {
         object Dictionary { get; }
         // Abstract read-only property that enables to check that a
@@ -22,25 +22,25 @@ public class MultiDictionaryImplementationTests : CommonTypes
     }
 
     [CKTypeDefiner]
-    public interface IWithReadOnlyDictionary : IPoco
+    public partial interface IWithReadOnlyDictionary : IPoco
     {
         IReadOnlyDictionary<int, IAbstractBase> Dictionary { get; }
         object ConcreteDictionary { get; }
     }
 
-    public interface IPocoWithDictionaryOfPrimary : IPoco, IWithDictionary
+    public partial interface IPocoWithDictionaryOfPrimary : IPoco, IWithDictionary
     {
         new IDictionary<int, IVerySimplePoco> Dictionary { get; }
         new Dictionary<int, IVerySimplePoco> ConcreteDictionary { get; set; }
     }
 
-    public interface IPocoWithDictionaryOfSecondary : IPoco, IWithDictionary, IWithReadOnlyDictionary
+    public partial interface IPocoWithDictionaryOfSecondary : IPoco, IWithDictionary, IWithReadOnlyDictionary
     {
         new IDictionary<int, ISecondaryVerySimplePoco> Dictionary { get; }
         new Dictionary<int, ISecondaryVerySimplePoco> ConcreteDictionary { get; set; }
     }
 
-    public interface IPocoWithDictionaryOfOtherSecondary : IPoco, IWithDictionary, IWithReadOnlyDictionary
+    public partial interface IPocoWithDictionaryOfOtherSecondary : IPoco, IWithDictionary, IWithReadOnlyDictionary
     {
         new IDictionary<int, IOtherSecondaryVerySimplePoco> Dictionary { get; }
         new Dictionary<int, IOtherSecondaryVerySimplePoco> ConcreteDictionary { get; set; }
@@ -85,17 +85,17 @@ public class MultiDictionaryImplementationTests : CommonTypes
         }
     }
 
-    public interface IPocoWithDictionaryOfAbstractBase : IPoco
+    public partial interface IPocoWithDictionaryOfAbstractBase : IPoco
     {
         IDictionary<string, IAbstractBase> Dictionary { get; }
     }
 
-    public interface IPocoWithDictionaryOfAbstract1 : IPoco
+    public partial interface IPocoWithDictionaryOfAbstract1 : IPoco
     {
         IDictionary<string, IAbstract1> Dictionary { get; }
     }
 
-    public interface IPocoWithDictionaryOfClosed : IPoco
+    public partial interface IPocoWithDictionaryOfClosed : IPoco
     {
         IDictionary<string, IClosed> Dictionary { get; }
     }
@@ -133,7 +133,7 @@ public class MultiDictionaryImplementationTests : CommonTypes
     }
 
     [CKTypeDefiner]
-    public interface IAbstractBasicRefDic : IPoco
+    public partial interface IAbstractBasicRefDic : IPoco
     {
         IReadOnlyDictionary<int, object> StringDic { get; }
         IReadOnlyDictionary<int, object> ExtendedCultureInfoDic { get; }
@@ -142,7 +142,7 @@ public class MultiDictionaryImplementationTests : CommonTypes
         IReadOnlyDictionary<int, object> CodeStringDic { get; }
     }
 
-    public interface IBasicRefDics : IAbstractBasicRefDic
+    public partial interface IBasicRefDics : IAbstractBasicRefDic
     {
         new IDictionary<int, string> StringDic { get; }
         new IDictionary<int, ExtendedCultureInfo> ExtendedCultureInfoDic { get; }

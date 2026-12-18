@@ -12,40 +12,40 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.CrisLike;
 
 [TestFixture]
-public class CommandJsonSerializationTests
+public partial class CommandJsonSerializationTests
 {
     [ExternalName( "SimpleCommand" )]
-    public interface ISimpleCommand : ICommand
+    public partial interface ISimpleCommand : ICommand
     {
         string? SimpleValue { get; set; }
     }
 
     [ExternalName( "AuthCommand" )]
-    public interface IAuthCommand : ICommandAuthUnsafe
+    public partial interface IAuthCommand : ICommandAuthUnsafe
     {
         string? SimpleValue { get; set; }
     }
 
     [ExternalName( "CriticalCommand" )]
-    public interface ICriticalCommand : ICommandAuthCritical
+    public partial interface ICriticalCommand : ICommandAuthCritical
     {
         string? SimpleValue { get; set; }
     }
 
     [ExternalName( "DeviceCommand" )]
-    public interface IDeviceCommand : ICommandAuthDeviceId
+    public partial interface IDeviceCommand : ICommandAuthDeviceId
     {
         string? SimpleValue { get; set; }
     }
 
     [ExternalName( "FullAuthCommand" )]
-    public interface IFullAuthCommand : ICommandAuthDeviceId, ICommandAuthImpersonation, ICommandAuthCritical
+    public partial interface IFullAuthCommand : ICommandAuthDeviceId, ICommandAuthImpersonation, ICommandAuthCritical
     {
         string? SimpleValue { get; set; }
     }
 
     [ExternalName( "FullAuthCommandWithResult" )]
-    public interface IFullAuthCommandWithResult : ICommand<int>, ICommandAuthDeviceId, ICommandAuthImpersonation, ICommandAuthCritical
+    public partial interface IFullAuthCommandWithResult : ICommand<int>, ICommandAuthDeviceId, ICommandAuthImpersonation, ICommandAuthCritical
     {
         string? SimpleValue { get; set; }
     }

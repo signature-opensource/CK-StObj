@@ -6,7 +6,7 @@ namespace CK.CrisLike;
 /// Defines the authentication properties that are considered as ambient values: command
 /// properties with these names are automatically configured.
 /// </summary>
-public interface IAuthAmbientValues : IAmbientValues
+public partial interface IAuthAmbientValues : IAmbientValues
 {
 
     /// <summary>

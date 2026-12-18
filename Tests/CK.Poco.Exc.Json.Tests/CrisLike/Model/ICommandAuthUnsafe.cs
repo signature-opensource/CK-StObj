@@ -8,7 +8,7 @@ namespace CK.CrisLike;
 /// This is the most basic command part: the only guaranty is that the actor identifier is the
 /// current <see cref="IAuthenticationInfo.UnsafeUser"/>.
 /// </summary>
-public interface ICommandAuthUnsafe : ICommandPart
+public partial interface ICommandAuthUnsafe : ICommandPart
 {
     /// <summary>
     /// Gets or sets the actor identifier.

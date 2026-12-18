@@ -12,13 +12,13 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.Poco.Exc.Json.Tests.CrisLike;
 
 [CKTypeDefiner]
-public interface IHaveListOfCommandObject : IPoco
+public partial interface IHaveListOfCommandObject : IPoco
 {
     IReadOnlyList<object> OtherCommands { get; }
 }
 
 [ExternalName( "BatchCommand" )]
-public interface IBatchCommand : ICommand<ICrisResult[]>, IHaveListOfCommandObject
+public partial interface IBatchCommand : ICommand<ICrisResult[]>, IHaveListOfCommandObject
 {
     ICommand? First { get; set; }
     new IList<IAbstractCommand> OtherCommands { get; }
@@ -27,14 +27,14 @@ public interface IBatchCommand : ICommand<ICrisResult[]>, IHaveListOfCommandObje
 public record struct Person( string Name, int Power );
 
 [ExternalName( "PersonCommand" )]
-public interface IPersonCommand : ICommand<bool>
+public partial interface IPersonCommand : ICommand<bool>
 {
     ref Person Root { get; }
     Person[] Friends { get; set; }
 }
 
 [ExternalName( "SimpleCommand" )]
-public interface ISimpleCommand : ICommand
+public partial interface ISimpleCommand : ICommand
 {
     [DefaultValue( 42 )]
     int Power { get; set; }
@@ -48,13 +48,13 @@ public record struct Account( int AccountId,
                               List<int?>? SomeNullableIntegers = null );
 
 [ExternalName( "AccountCommand" )]
-public interface IAccountCommand : ICommand
+public partial interface IAccountCommand : ICommand
 {
     IDictionary<int, Account> Accounts { get; }
 }
 
 [TestFixture]
-public class CommandTypeTests
+public partial class CommandTypeTests
 {
     [Test]
     public async Task commands_serialization_Async()
@@ -150,7 +150,7 @@ public class CommandTypeTests
     }
 
     [ExternalName( "CommandHolder" )]
-    public interface ICommandHolder : IPoco
+    public partial interface ICommandHolder : IPoco
     {
         IHaveListOfCommandObject? Obj { get; set; }
         IList<IHaveListOfCommandObject> Objs { get; }

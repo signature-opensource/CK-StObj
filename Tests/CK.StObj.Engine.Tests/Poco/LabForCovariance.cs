@@ -10,24 +10,24 @@ using System.Runtime.CompilerServices;
 
 namespace CK.StObj.Engine.Tests.Poco;
 
-public class LabForCovariance
+public partial class LabForCovariance
 {
     [CKTypeDefiner]
-    public interface ICommand : IPoco
+    public partial interface ICommand : IPoco
     {
     }
 
-    public interface IThing : ICommand
+    public partial interface IThing : ICommand
     {
         int Power { get; set; }
     }
 
-    public interface IOther : IThing
+    public partial interface IOther : IThing
     {
         int OtherPower { get; set; }
     }
 
-    public interface IMoreOther : IOther
+    public partial interface IMoreOther : IOther
     {
     }
 
@@ -35,6 +35,13 @@ public class LabForCovariance
     {
         public int Power { get; set; }
         public int OtherPower { get; set; }
+
+        // One ToImmutable() per interface of the family: each returns its own immutable twin.
+        IImmutablePoco IPoco.ToImmutable() => throw new NotImplementedException();
+        IImmutableCommand ICommand.ToImmutable() => throw new NotImplementedException();
+        IImmutableThing IThing.ToImmutable() => throw new NotImplementedException();
+        IImmutableOther IOther.ToImmutable() => throw new NotImplementedException();
+        IImmutableMoreOther IMoreOther.ToImmutable() => throw new NotImplementedException();
     }
 
     // Sample
@@ -794,7 +801,7 @@ public class LabForCovariance
 
 
     // Possible ReadOnly adaptation.
-    public interface IWithListOfAnonymous : IPoco
+    public partial interface IWithListOfAnonymous : IPoco
     {
         List<(int, List<int>)> NoWay { get; set; }
     }
@@ -814,6 +821,9 @@ public class LabForCovariance
         }
 
         public List<(int, List<int>)> NoWay { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
+
+        IImmutablePoco IPoco.ToImmutable() => throw new NotImplementedException();
+        IImmutableWithListOfAnonymous IWithListOfAnonymous.ToImmutable() => throw new NotImplementedException();
 
         IReadOnlyList<(int, IReadOnlyList<int>)> IROWithListOfAnonymous.NoWay => _adapter;
 

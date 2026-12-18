@@ -9,10 +9,10 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Poco;
 
 [TestFixture]
-public class PocoClassAndItsFactoryTests
+public partial class PocoClassAndItsFactoryTests
 {
 
-    public interface IPocoKnowsItsFactory : IPoco
+    public partial interface IPocoKnowsItsFactory : IPoco
     {
         int One { get; set; }
     }

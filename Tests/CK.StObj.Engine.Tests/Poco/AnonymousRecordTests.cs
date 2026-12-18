@@ -14,9 +14,9 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Poco;
 
 [TestFixture]
-public class AnonymousRecordTests
+public partial class AnonymousRecordTests
 {
-    public interface IInvalidValueTupleSetter : IPoco
+    public partial interface IInvalidValueTupleSetter : IPoco
     {
         (int Count, string Name) Thing { get; set; }
     }
@@ -27,7 +27,7 @@ public class AnonymousRecordTests
         TestHelper.GetFailedCollectorResult( [typeof( IInvalidValueTupleSetter )], "' must be a ref property: 'ref (int Count,string Name) Thing { get; }'." );
     }
 
-    public interface IWithValueTuple : IPoco
+    public partial interface IWithValueTuple : IPoco
     {
         ref (int Count, string NotNullableStringDefaultsToEmpty, DateTime DateTimeDefaultsToUtcMinValue) Thing { get; }
     }
@@ -53,7 +53,7 @@ public class AnonymousRecordTests
         p.Thing.DateTimeDefaultsToUtcMinValue.ShouldBe( Util.UtcMaxValue );
     }
 
-    public interface IWithValueTuple2 : IPoco
+    public partial interface IWithValueTuple2 : IPoco
     {
         ref (int, string, string?, Guid?) Power { get; }
     }
@@ -73,63 +73,63 @@ public class AnonymousRecordTests
         p.Power.Item4.ShouldBeNull();
     }
 
-    public interface IWithN : IPoco
+    public partial interface IWithN : IPoco
     {
         ref (string? A, (string? S, int I) B, ((string? S1, string S2), string? S3)? C) Thing { get; }
     }
 
     [CKTypeDefiner]
-    public interface IWithNotNPart0 : IPoco
+    public partial interface IWithNotNPart0 : IPoco
     {
         ref (string? A, (string? S, int I) B, ((string? S1, string S2), string? S3) C) Thing { get; }
     }
 
     [CKTypeDefiner]
-    public interface IWithNotNPart1 : IPoco
+    public partial interface IWithNotNPart1 : IPoco
     {
         ref (string? A, (string? S, int I) B, ((string? S1, string S2), string S3)? C) Thing { get; }
     }
 
     [CKTypeDefiner]
-    public interface IWithNotNPart2 : IPoco
+    public partial interface IWithNotNPart2 : IPoco
     {
         ref (string? A, (string? S, int I) B, ((string? S1, string? S2), string? S3)? C) Thing { get; }
     }
 
     [CKTypeDefiner]
-    public interface IWithNotNPart3 : IPoco
+    public partial interface IWithNotNPart3 : IPoco
     {
         ref (string? A, (string? S, int I) B, ((string S1, string S2), string? S3)? C) Thing { get; }
     }
 
     [CKTypeDefiner]
-    public interface IWithNotNPart4 : IPoco
+    public partial interface IWithNotNPart4 : IPoco
     {
         ref (string? A, (string S, int I) B, ((string? S1, string S2), string? S3)? C) Thing { get; }
     }
 
     [CKTypeDefiner]
-    public interface IWithNotNPart5 : IPoco
+    public partial interface IWithNotNPart5 : IPoco
     {
         ref (string A, (string? S, int I) B, ((string? S1, string S2), string? S3)? C) Thing { get; }
     }
 
 
     // Thing is writable: it must have the same nullability.
-    public interface INullabilityError0 : IWithN, IWithNotNPart0 { }
-    public interface INullabilityError1 : IWithN, IWithNotNPart1 { }
-    public interface INullabilityError2 : IWithN, IWithNotNPart2 { }
-    public interface INullabilityError3 : IWithN, IWithNotNPart3 { }
-    public interface INullabilityError4 : IWithN, IWithNotNPart4 { }
-    public interface INullabilityError5 : IWithN, IWithNotNPart5 { }
+    public partial interface INullabilityError0 : IWithN, IWithNotNPart0 { }
+    public partial interface INullabilityError1 : IWithN, IWithNotNPart1 { }
+    public partial interface INullabilityError2 : IWithN, IWithNotNPart2 { }
+    public partial interface INullabilityError3 : IWithN, IWithNotNPart3 { }
+    public partial interface INullabilityError4 : IWithN, IWithNotNPart4 { }
+    public partial interface INullabilityError5 : IWithN, IWithNotNPart5 { }
 
     [CKTypeDefiner]
-    public interface IWithNPart : IPoco
+    public partial interface IWithNPart : IPoco
     {
         ref (string? A, (string? S, int I) B, ((string? S1, string S2), string? S3)? C) Thing { get; }
     }
 
-    public interface INoError : IWithN, IWithNPart
+    public partial interface INoError : IWithN, IWithNPart
     {
     }
 
@@ -155,7 +155,7 @@ public class AnonymousRecordTests
         }
     }
 
-    public interface IWithLongTuple : IPoco
+    public partial interface IWithLongTuple : IPoco
     {
         ref (string F1,
               string F2,

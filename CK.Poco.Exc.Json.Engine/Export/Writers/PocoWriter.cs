@@ -102,12 +102,14 @@ sealed class PocoWriter : JsonCodeWriter
                     .Append( "else" )
                     .OpenBlock();
             }
-            code.Append( "int index = PocoDirectory_CK.NonNullableFinalTypes.GetValueOrDefault( " ).Append( implFieldName ).Append( ".GetType(), -1 );" ).NewLine()
-                .Append( """if( index < 0 ) w.ThrowJsonException( $"Non serializable type: {""" ).Append( implFieldName ).Append( """.GetType()}" );""" ).NewLine()
+            // A read-only Poco (in an object field) is written as its mutable twin.
+            code.Append( "object oW = " ).Append( implFieldName ).Append( " is IImmutablePoco roW ? (object)roW.ToMutable() : " ).Append( implFieldName ).Append( ";" ).NewLine()
+                .Append( "int index = PocoDirectory_CK.NonNullableFinalTypes.GetValueOrDefault( oW.GetType(), -1 );" ).NewLine()
+                .Append( """if( index < 0 ) w.ThrowJsonException( $"Non serializable type: {oW.GetType()}" );""" ).NewLine()
                 .Append( "if( wCtx.RuntimeFilter.Contains( index >> 1 ) )" )
                 .OpenBlock();
             GenerateWritePropertyName( code, f.Name );
-            code.Append( "CK.Poco.Exc.JsonGen.Exporter.WriteNonNullableFinalType( w, wCtx, index, " ).Append( implFieldName ).Append( " );" )
+            code.Append( "CK.Poco.Exc.JsonGen.Exporter.WriteNonNullableFinalType( w, wCtx, index, oW );" )
                 .CloseBlock();
 
             if( f.Type.IsNullable ) code.CloseBlock();

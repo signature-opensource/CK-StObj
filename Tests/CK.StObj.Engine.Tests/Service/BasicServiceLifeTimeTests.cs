@@ -9,7 +9,7 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Service;
 
 [TestFixture]
-public class BasicServiceLifetimeTests
+public partial class BasicServiceLifetimeTests
 {
     public interface IServiceRegistered : IScopedAutoService
     {
@@ -153,7 +153,7 @@ public class BasicServiceLifetimeTests
 
     public class SampleRealObject : ISampleRealObject { }
 
-    public interface ISamplePoco : IPoco { }
+    public partial interface ISamplePoco : IPoco { }
 
     public class AmbientThatWillBeResolvedAsSingleton : IAutoService
     {

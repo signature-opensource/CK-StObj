@@ -19,7 +19,7 @@ using static CK.Testing.MonitorTestHelper;
 namespace CK.StObj.Engine.Tests.Poco;
 
 [TestFixture]
-public class PocoTests
+public partial class PocoTests
 {
     [RealObject( ItemKind = DependentItemKindSpec.Container )]
     public class PackageWithBasicPoco : IRealObject
@@ -54,12 +54,12 @@ public class PocoTests
     }
 
     [CKTypeDefiner]
-    public interface IThingBase : IPoco
+    public partial interface IThingBase : IPoco
     {
         int BaseId { get; set; }
     }
 
-    public interface IThing : IThingBase
+    public partial interface IThing : IThingBase
     {
         int SpecId { get; set; }
     }
@@ -108,7 +108,7 @@ public class PocoTests
         p.ClosureInterface.ShouldBeNull();
     }
 
-    public interface IDefTest : IPoco
+    public partial interface IDefTest : IPoco
     {
         [DefaultValue( 3712 )]
         int PDef { get; set; }
@@ -130,17 +130,17 @@ public class PocoTests
         o.Message.ShouldBe( @"Hello ""World""!" );
     }
 
-    public interface IDefPropInt : IDefBase
+    public partial interface IDefPropInt : IDefBase
     {
         int PDef { get; set; }
     }
 
-    public interface IDefPropFloat : IDefBase
+    public partial interface IDefPropFloat : IDefBase
     {
         float PDef { get; set; }
     }
 
-    public interface IDefPropNullableFloat : IDefBase
+    public partial interface IDefPropNullableFloat : IDefBase
     {
         float? PDef { get; set; }
     }
@@ -152,7 +152,7 @@ public class PocoTests
         TestHelper.GetFailedCollectorResult( [t1, t2], "Property type conflict between:", "And:" );
     }
 
-    public interface IDefTestMaskedBaseProperties : IDefTest
+    public partial interface IDefTestMaskedBaseProperties : IDefTest
     {
         [DefaultValue( 3713 )]
         new int PDef { get; }
@@ -168,11 +168,11 @@ public class PocoTests
             "Default values difference between 'CK.StObj.Engine.Tests.Poco.PocoTests+IDefTest.PDef' = '3712' and 'CK.StObj.Engine.Tests.Poco.PocoTests+IDefTestMaskedBaseProperties.PDef' = '3713'." );
     }
 
-    public interface IDefBase : IPoco
+    public partial interface IDefBase : IPoco
     {
     }
 
-    public interface IDef1 : IDefBase
+    public partial interface IDef1 : IDefBase
     {
         [DefaultValue( 3712 )]
         int PDef { get; }
@@ -181,7 +181,7 @@ public class PocoTests
         string Message { get; }
     }
 
-    public interface IDef2 : IDefBase
+    public partial interface IDef2 : IDefBase
     {
         [DefaultValue( 3713 )]
         int PDef { get; }
@@ -196,25 +196,25 @@ public class PocoTests
         TestHelper.GetFailedCollectorResult( [typeof( IDef1 ), typeof( IDef2 )], "Default values difference between 'CK.StObj.Engine.Tests.Poco.PocoTests+IDef1.PDef' = '3712' and 'CK.StObj.Engine.Tests.Poco.PocoTests+IDef2.PDef' = '3713'." );
     }
 
-    public interface IInvalidDefaultValue1 : IPoco
+    public partial interface IInvalidDefaultValue1 : IPoco
     {
         [DefaultValue( "bug" )]
         IDef1 Auto { get; }
     }
 
-    public interface IInvalidDefaultValue2 : IPoco
+    public partial interface IInvalidDefaultValue2 : IPoco
     {
         [DefaultValue( 3712 )]
         string Auto { get; }
     }
 
-    public interface IInvalidDefaultValue3 : IPoco
+    public partial interface IInvalidDefaultValue3 : IPoco
     {
         [DefaultValue( "" )]
         int Auto { get; }
     }
 
-    public interface IInvalidDefaultValue4 : IPoco
+    public partial interface IInvalidDefaultValue4 : IPoco
     {
         [DefaultValue( typeof( DateTime ), "2021-01-31" )]
         int Auto { get; }
@@ -229,42 +229,42 @@ public class PocoTests
         TestHelper.GetFailedCollectorResult( [t, typeof( IDef1 )], "Invalid DefaultValue attribute" );
     }
 
-    public interface IRootTest : IPoco
+    public partial interface IRootTest : IPoco
     {
         ISubTest Sub { get; set; }
     }
 
-    public interface ISubTest : IPoco
+    public partial interface ISubTest : IPoco
     {
         string SubMessage { get; set; }
     }
 
-    public interface IRootBetterTest : IRootTest
+    public partial interface IRootBetterTest : IRootTest
     {
         new ISubBestTest Sub { get; set; }
     }
 
-    public interface IRootBestTest : IRootBetterTest
+    public partial interface IRootBestTest : IRootBetterTest
     {
         new ISubBestTest Sub { get; set; }
     }
 
-    public interface ISubBetterTest : ISubTest
+    public partial interface ISubBetterTest : ISubTest
     {
         string SubBetterMessage { get; set; }
     }
 
-    public interface ISubBestTest : ISubBetterTest
+    public partial interface ISubBestTest : ISubBetterTest
     {
         string SubBestMessage { get; set; }
     }
 
-    public interface IRootAbsoluteBestTest : IRootBestTest
+    public partial interface IRootAbsoluteBestTest : IRootBestTest
     {
         new ISubBetterTest Sub { get; set; }
     }
 
-    public interface IRootBuggyOtherFamily : IRootTest
+    public partial interface IRootBuggyOtherFamily : IRootTest
     {
         new IDefBase Sub { get; set; }
     }
@@ -337,7 +337,7 @@ public class PocoTests
         }
     }
 
-    public interface ISome : IPoco
+    public partial interface ISome : IPoco
     {
         [Special]
         int Prop { get; set; }

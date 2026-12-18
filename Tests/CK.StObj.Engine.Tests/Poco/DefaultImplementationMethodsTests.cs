@@ -35,10 +35,10 @@ namespace CK.StObj.Engine.Tests.Poco;
 /// 
 /// </summary>
 [TestFixture]
-public class DefaultImplementationMethodsTests
+public partial class DefaultImplementationMethodsTests
 {
     [CKTypeDefiner]
-    public interface IRootDefiner : IPoco
+    public partial interface IRootDefiner : IPoco
     {
         IList<string> Lines { get; }
 
@@ -47,7 +47,7 @@ public class DefaultImplementationMethodsTests
         int LineCount => Lines.Count;
     }
 
-    public interface IActualRoot : IRootDefiner
+    public partial interface IActualRoot : IRootDefiner
     {
         IList<string> Rows { get; }
 
@@ -100,7 +100,7 @@ public class DefaultImplementationMethodsTests
         magic.RowCount.ShouldBe( 0 );
     }
 
-    public interface IOnActual : IActualRoot
+    public partial interface IOnActual : IActualRoot
     {
         // ERROR here! Regular property but RowCount is a DIM on IActualRoot.
         new int RowCount { get; set; }
@@ -113,7 +113,7 @@ public class DefaultImplementationMethodsTests
             "has a Default Implementation Method (DIM). To be supported, all 'RowCount' properties must be DIM and use the [AutoImplementationClaim] attribute." );
     }
 
-    public interface IFaultyRoot : IPoco
+    public partial interface IFaultyRoot : IPoco
     {
         // ERROR here! 
         int X => 0;
@@ -125,15 +125,15 @@ public class DefaultImplementationMethodsTests
         TestHelper.GetFailedCollectorResult( [typeof( IFaultyRoot )], "is a Default Implemented Method (DIM), it must use the [AutoImplementationClaim] attribute." );
     }
 
-    public interface IEmptyRoot : IPoco { }
+    public partial interface IEmptyRoot : IPoco { }
 
-    public interface IOther : IEmptyRoot
+    public partial interface IOther : IEmptyRoot
     {
         [AutoImplementationClaim]
         int ValidDIM => 1 + Random.Shared.Next( 50 );
     }
 
-    public interface IAnother : IEmptyRoot
+    public partial interface IAnother : IEmptyRoot
     {
         // ERROR here! IOther defines ValidDIM as a DIM.
         int ValidDIM { get; }
@@ -178,7 +178,7 @@ public class DefaultImplementationMethodsTests
 
     public int DoSomethingResult;
 
-    public interface IPocoWithAbstractAndDefaultImplementationMethods : IPoco
+    public partial interface IPocoWithAbstractAndDefaultImplementationMethods : IPoco
     {
         int One { get; set; }
 

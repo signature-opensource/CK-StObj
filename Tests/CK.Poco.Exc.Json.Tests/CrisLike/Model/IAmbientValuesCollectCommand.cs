@@ -15,6 +15,6 @@ namespace CK.CrisLike;
 /// <see cref="CommandPostHandlerAttribute"/> can be used to populate the dictionary.
 /// </para>
 /// </summary>
-public interface IAmbientValuesCollectCommand : ICommand<IAmbientValues>
+public partial interface IAmbientValuesCollectCommand : ICommand<IAmbientValues>
 {
 }

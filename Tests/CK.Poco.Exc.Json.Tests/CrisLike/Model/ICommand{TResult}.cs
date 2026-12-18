@@ -6,7 +6,6 @@ namespace CK.CrisLike;
 /// Describes a type of command that expects a result.
 /// </summary>
 /// <typeparam name="TResult">Type of the expected result.</typeparam>
-public interface ICommand<out TResult> : IAbstractCommand
+public partial interface ICommand<out TResult> : IAbstractCommand
 {
-    [AutoImplementationClaim] public static TResult TResultType => default!;
 }
