@@ -13,12 +13,12 @@ using static CK.Testing.MonitorTestHelper;
 
 namespace CK.Poco.Exc.Json.Tests;
 
-public interface IFilteredThing : IPoco
+public partial interface IFilteredThing : IPoco
 {
     string Name { get; set; }
 }
 
-public interface IOtherThing : IPoco
+public partial interface IOtherThing : IPoco
 {
     int Power { get; set; }
 }
