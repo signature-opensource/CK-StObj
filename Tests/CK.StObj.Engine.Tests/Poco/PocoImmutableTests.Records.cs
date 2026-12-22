@@ -110,7 +110,7 @@ public partial class PocoImmutableTests
                 namespace OldRec
                 {
                     public record struct Rec( System.Collections.Generic.List<string> Tags );
-                    [CK.Core.RegisterPocoType( typeof( Rec ) )]
+                    [CK.Core.AlsoRegisterType<Rec>]
                     public interface IHost : CK.Core.IPoco { new IImmutableHost ToImmutable(); }
                     public interface IImmutableHost : CK.Core.IImmutablePoco { new IHost ToMutable(); }
                 }

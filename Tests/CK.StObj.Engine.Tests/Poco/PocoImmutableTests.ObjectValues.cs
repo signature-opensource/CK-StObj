@@ -17,15 +17,15 @@ public partial class PocoImmutableTests
 {
     public record struct InObject( List<string> L );
 
-    [RegisterPocoType( typeof( List<IItem> ) )]
-    [RegisterPocoType( typeof( IItem[] ) )]
-    [RegisterPocoType( typeof( List<IItem?> ) )]
-    [RegisterPocoType( typeof( List<string> ) )]
-    [RegisterPocoType( typeof( HashSet<string> ) )]
-    [RegisterPocoType( typeof( Dictionary<string, IItem> ) )]
-    [RegisterPocoType( typeof( Dictionary<string, int> ) )]
-    [RegisterPocoType( typeof( (IItem, int) ) )]
-    [RegisterPocoType( typeof( InObject ) )]
+    [AlsoRegisterType<List<IItem>>]
+    [AlsoRegisterType<IItem[]>]
+    [AlsoRegisterType<List<IItem?>>]
+    [AlsoRegisterType<List<string>>]
+    [AlsoRegisterType<HashSet<string>>]
+    [AlsoRegisterType<Dictionary<string, IItem>>]
+    [AlsoRegisterType<Dictionary<string, int>>]
+    [AlsoRegisterType<(IItem, int)>]
+    [AlsoRegisterType<InObject>]
     public partial interface IBag : IPoco
     {
         object? Any { get; set; }

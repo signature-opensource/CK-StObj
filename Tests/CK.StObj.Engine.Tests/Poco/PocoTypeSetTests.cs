@@ -20,7 +20,7 @@ public partial class PocoTypeSetTests
 
     public record struct NamedRecord( Guid UId, string Name );
 
-    [RegisterPocoType( typeof( List<NamedRecord> ) )]
+    [AlsoRegisterType<List<NamedRecord>>]
     public partial interface IPoco1 : IPoco
     {
         string Name { get; set; }

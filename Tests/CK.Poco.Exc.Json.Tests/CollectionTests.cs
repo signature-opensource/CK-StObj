@@ -15,7 +15,7 @@ namespace CK.Poco.Exc.Json.Tests;
 public partial class CollectionTests
 {
     [ExternalName( "IWithArray" )]
-    [RegisterPocoType( typeof( string ) )]
+    [AlsoRegisterType<string>]
     public partial interface IWithArray : IPoco
     {
         int[] ArrayOfInt { get; set; }
@@ -92,9 +92,9 @@ public partial class CollectionTests
             .Replace( " ", "" ).ReplaceLineEndings( "" ) );
     }
 
-    [RegisterPocoType( typeof( List<int> ) )]
-    [RegisterPocoType( typeof( List<object> ) )]
-    [RegisterPocoType( typeof( object[] ) )]
+    [AlsoRegisterType<List<int>>]
+    [AlsoRegisterType<List<object>>]
+    [AlsoRegisterType<object[]>]
     public partial interface IWithLists : IPoco
     {
         IList<object> ListOfList { get; }
@@ -176,7 +176,7 @@ public partial class CollectionTests
     {
     }
 
-    [RegisterPocoType( typeof( object[] ) )]
+    [AlsoRegisterType<object[]>]
     public partial interface IWithSets : IPoco
     {
         ISet<NormalizedCultureInfo> SetOfNC { get; }
@@ -237,10 +237,10 @@ public partial class CollectionTests
         }
     }
 
-    [RegisterPocoType( typeof( long ) )]
-    [RegisterPocoType( typeof( Dictionary<string, object> ) )]
-    [RegisterPocoType( typeof( Dictionary<int, object> ) )]
-    [RegisterPocoType( typeof( object[] ) )]
+    [AlsoRegisterType<long>]
+    [AlsoRegisterType<Dictionary<string, object>>]
+    [AlsoRegisterType<Dictionary<int, object>>]
+    [AlsoRegisterType<object[]>]
     public partial interface IWithDictionaries : IPoco
     {
         IDictionary<string, object> DicOfDic { get; }
@@ -394,7 +394,7 @@ public partial class CollectionTests
 
     public record struct Rec( object Obj );
 
-    [RegisterPocoType( typeof( Rec ) )]
+    [AlsoRegisterType<Rec>]
     public partial interface IAllCollectionOfObjects : IPoco
     {
         IList<object> List { get; }
@@ -507,7 +507,7 @@ public partial class CollectionTests
         Util.Invokable( () => o3.ToString( excW ) ).ShouldThrow<Exception>();
     }
 
-    [RegisterPocoType( typeof( object[] ) )]
+    [AlsoRegisterType<object[]>]
     public partial interface IWithListsA : IPoco
     {
         IList<ISomeAbstract> ListOfAbstract { get; }
@@ -600,7 +600,7 @@ public partial class CollectionTests
         }
     }
 
-    [RegisterPocoType( typeof( object[] ) )]
+    [AlsoRegisterType<object[]>]
     public partial interface IWithDicsA : IPoco
     {
         IDictionary<NormalizedCultureInfo, ISomeAbstract> DicOfAbstract { get; }
