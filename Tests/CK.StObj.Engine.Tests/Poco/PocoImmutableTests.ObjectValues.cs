@@ -19,7 +19,6 @@ public partial class PocoImmutableTests
 
     [AlsoRegisterType<List<IItem>>]
     [AlsoRegisterType<IItem[]>]
-    [AlsoRegisterType<List<IItem?>>]
     [AlsoRegisterType<List<string>>]
     [AlsoRegisterType<HashSet<string>>]
     [AlsoRegisterType<Dictionary<string, IItem>>]
