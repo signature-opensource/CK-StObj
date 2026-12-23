@@ -1,4 +1,5 @@
 using CK.Poco.Exc.Json;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 
 namespace CK.Core;
@@ -53,4 +54,19 @@ public static class PocoJsonExportSupport
         bool WriteJson( Utf8JsonWriter writer, PocoJsonWriteContext context );
     }
 
+    /// <summary>
+    /// Gets whether this writer writes a name pre-encoded as a <see cref="JsonEncodedText"/> exactly as it writes
+    /// the name's string: its encoder is null, <see cref="JavaScriptEncoder.Default"/> or
+    /// <see cref="JavaScriptEncoder.UnsafeRelaxedJsonEscaping"/>.
+    /// <para>
+    /// This holds only for names made of [A-Za-z0-9_.]: none of these encoders escapes them.
+    /// </para>
+    /// </summary>
+    /// <param name="writer">The Json writer.</param>
+    /// <returns>True if pre-encoded names can be written.</returns>
+    public static bool CanUsePreEncoded( Utf8JsonWriter writer )
+    {
+        var e = writer.Options.Encoder;
+        return e == null || e == JavaScriptEncoder.Default || e == JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
+    }
 }

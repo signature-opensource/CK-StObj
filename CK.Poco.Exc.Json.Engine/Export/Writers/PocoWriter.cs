@@ -1,5 +1,6 @@
 using CK.CodeGen;
 using CK.Core;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace CK.Setup.PocoJson;
@@ -33,17 +34,27 @@ sealed class PocoWriter : JsonCodeWriter
 
         using( pocoClass.Region() )
         {
+            var typeName = writers.NameMap.GetName( _type );
+            bool preEncodedTypeName = IsPreEncodable( typeName );
+            if( preEncodedTypeName )
+            {
+                pocoClass.Append( "static readonly System.Text.Json.JsonEncodedText _jT = System.Text.Json.JsonEncodedText.Encode( " )
+                         .AppendSourceString( typeName ).Append( " );" ).NewLine();
+            }
+            GenerateEncodedNames( pocoClass, writers, _type.Fields.Where( f => f.FieldAccess != PocoFieldAccessKind.AbstractReadOnly ) );
             // The Write method.
             pocoClass.Append( "public bool WriteJson( System.Text.Json.Utf8JsonWriter w, CK.Poco.Exc.Json.PocoJsonWriteContext wCtx, bool withType )" )
                      .OpenBlock()
                      .Append( "if( wCtx.RuntimeFilter.Contains(" ).Append( _type.Index >> 1 ).Append( ") )" )
                      .OpenBlock()
+                     .Append( "bool u8 = CK.Core.PocoJsonExportSupport.CanUsePreEncoded( w );" ).NewLine()
                      .Append( "if( withType )" )
                      .OpenBlock()
                      .Append( "w.WriteStartArray();" ).NewLine()
-                     .Append( "w.WriteStringValue(" ).AppendSourceString( writers.NameMap.GetName( _type ) ).Append( ");" ).NewLine()
+                     .Append( preEncodedTypeName ? "if( u8 ) w.WriteStringValue( _jT ); else " : "" )
+                     .Append( "w.WriteStringValue(" ).AppendSourceString( typeName ).Append( ");" ).NewLine()
                      .CloseBlock()
-                     .Append( "DoWriteJson( w, wCtx );" ).NewLine()
+                     .Append( "DoWriteJson( w, wCtx, u8 );" ).NewLine()
                      .Append( "if( withType ) w.WriteEndArray();" ).NewLine()
                      .Append( "return true;" )
                      .CloseBlock()
@@ -54,13 +65,13 @@ sealed class PocoWriter : JsonCodeWriter
                      .OpenBlock()
                      .Append( "if( wCtx.RuntimeFilter.Contains(" ).Append( _type.Index >> 1 ).Append( ") )" )
                      .OpenBlock()
-                     .Append( "DoWriteJson( w, wCtx );" ).NewLine()
+                     .Append( "DoWriteJson( w, wCtx, CK.Core.PocoJsonExportSupport.CanUsePreEncoded( w ) );" ).NewLine()
                      .Append( "return true;" ).NewLine()
                      .CloseBlock()
                      .Append( "return false;" ).NewLine()
                      .CloseBlock();
 
-            pocoClass.Append( "void DoWriteJson( System.Text.Json.Utf8JsonWriter w, CK.Poco.Exc.Json.PocoJsonWriteContext wCtx )" )
+            pocoClass.Append( "void DoWriteJson( System.Text.Json.Utf8JsonWriter w, CK.Poco.Exc.Json.PocoJsonWriteContext wCtx, bool u8 )" )
                      .OpenBlock()
                      .Append( "w.WriteStartObject();" ).NewLine()
                      .Append( writer =>
@@ -83,6 +94,37 @@ sealed class PocoWriter : JsonCodeWriter
             {
                 pocoClass.CreateFunction( toString )
                          .Append( "=> PocoJsonExportExtensions.ToString( this, CK.Poco.Exc.Json.PocoJsonExportOptions.ToStringDefault, false );" );
+            }
+        }
+    }
+
+    /// <summary>
+    /// A name made of [A-Za-z0-9_.] is never escaped by the encoders that <see cref="PocoJsonExportSupport.CanUsePreEncoded"/> accepts.
+    /// </summary>
+    internal static bool IsPreEncodable( string name )
+    {
+        if( name.Length == 0 ) return false;
+        foreach( var c in name )
+        {
+            if( !char.IsAsciiLetterOrDigit( c ) && c != '_' && c != '.' ) return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Emits the pre-encoded property names (both casings) that <see cref="GenerateWriteField"/> writes, once per scope.
+    /// This must be called in the type scope, before the method that writes the fields.
+    /// </summary>
+    internal static void GenerateEncodedNames( ITypeScope code, ExportCodeWriterMap writers, IEnumerable<IPocoField> fields )
+    {
+        foreach( var f in fields )
+        {
+            if( writers.NameMap.TypeSet.Contains( f.Type ) && IsPreEncodable( f.Name ) && code.Memory.TryAdd( "CK.PocoJson.U8:" + f.Name, null ) )
+            {
+                code.Append( "static readonly System.Text.Json.JsonEncodedText _jP_" ).Append( f.Name )
+                    .Append( " = System.Text.Json.JsonEncodedText.Encode( " ).AppendSourceString( f.Name ).Append( " ), _jC_" ).Append( f.Name )
+                    .Append( " = System.Text.Json.JsonEncodedText.Encode( " ).AppendSourceString( System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName( f.Name ) )
+                    .Append( " );" ).NewLine();
             }
         }
     }
@@ -130,8 +172,14 @@ sealed class PocoWriter : JsonCodeWriter
         }
     }
 
+    // Requires a "bool u8" in scope (see PocoJsonExportSupport.CanUsePreEncoded) and GenerateEncodedNames.
     static void GenerateWritePropertyName( ICodeWriter writer, string name )
     {
+        if( IsPreEncodable( name ) )
+        {
+            writer.Append( "if( u8 ) w.WritePropertyName( wCtx.Options.UseCamelCase ? _jC_" ).Append( name )
+                  .Append( " : _jP_" ).Append( name ).Append( " ); else " );
+        }
         writer.Append( "w.WritePropertyName( wCtx.Options.UseCamelCase ? " )
               .AppendSourceString( System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName( name ) )
               .Append( " : " )

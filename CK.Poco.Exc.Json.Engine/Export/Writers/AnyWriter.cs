@@ -29,6 +29,8 @@ class AnyWriter : JsonCodeWriter
 
     static void GenerateTypeNamesArray( ITypeScope exporterType, ExportCodeWriterMap writers )
     {
+        // The pre-encoded names, default when the name is null or not pre-encodable.
+        var u8Names = new System.Text.StringBuilder();
         exporterType.GeneratedByComment()
                     .Append( "static string[] _typeNames = new string?[] {" );
         // The array of names must contain all non nullable types.
@@ -47,26 +49,30 @@ class AnyWriter : JsonCodeWriter
                     if( type.Type == typeof( UserMessage ) ) userMessageTypeIndex = index;
                     else if( type.Type == typeof( SimpleUserMessage ) ) simpleUserMessageTypeIndex = index;
 
-                    exporterType.AppendSourceString( writers.NameMap.GetName( type ) );
+                    AppendName( exporterType, u8Names, writers.NameMap.GetName( type ) );
                 }
                 else if( type.Nullable.IsFinalType )
                 {
                     Throw.DebugAssert( "This is a reference type.", !type.Type.IsValueType );
-                    exporterType.AppendSourceString( writers.NameMap.GetName( type ) );
+                    AppendName( exporterType, u8Names, writers.NameMap.GetName( type ) );
                 }
                 else
                 {
                     exporterType.Append( "null" );
+                    u8Names.Append( "default," );
                 }
             }
             else
             {
                 exporterType.Append( "null" );
+                u8Names.Append( "default," );
             }
             exporterType.Append( "," );
             ++index;
         }
         exporterType.Append( "};" ).NewLine()
+            .Append( "static readonly System.Text.Json.JsonEncodedText[] _typeNamesU8 = new System.Text.Json.JsonEncodedText[] {" )
+            .Append( u8Names.ToString() ).Append( "};" ).NewLine()
             .Append( "const int _userMessageTypeIndex = " ).Append( userMessageTypeIndex ).Append( ";" ).NewLine()
             .Append( "const int _simpleUserMessageTypeIndex = " ).Append( simpleUserMessageTypeIndex ).Append( ";" ).NewLine();
         // We need UserMessage => SimpleUserMessage.
@@ -74,6 +80,20 @@ class AnyWriter : JsonCodeWriter
         // did the job correctly. A DebugAssert is enough here.
         Throw.DebugAssert( "PocoTypeSystemBuilder must have registered SimpleUserMessage when registering UserMessage.",
                             userMessageTypeIndex < 0 || simpleUserMessageTypeIndex != -1 );
+
+        static void AppendName( ITypeScope exporterType, System.Text.StringBuilder u8Names, string name )
+        {
+            exporterType.AppendSourceString( name );
+            if( PocoWriter.IsPreEncodable( name ) )
+            {
+                // A pre-encodable name needs no escaping in a C# string literal.
+                u8Names.Append( "System.Text.Json.JsonEncodedText.Encode( \"" ).Append( name ).Append( "\" )," );
+            }
+            else
+            {
+                u8Names.Append( "default," );
+            }
+        }
     }
 
     static void GenerateWriteNonNullableFinalType( ITypeScope exporterType, ExportCodeWriterMap writers )
@@ -93,7 +113,8 @@ class AnyWriter : JsonCodeWriter
                         int i = index == _userMessageTypeIndex && wCtx.Options.UserMessageFormat != CK.Poco.Exc.Json.UserMessageSimplifiedFormat.None
                                             ? _simpleUserMessageTypeIndex
                                             : index;
-                        w.WriteStringValue( _typeNames[i] );
+                        if( !_typeNamesU8[i].EncodedUtf8Bytes.IsEmpty && CK.Core.PocoJsonExportSupport.CanUsePreEncoded( w ) ) w.WriteStringValue( _typeNamesU8[i] );
+                        else w.WriteStringValue( _typeNames[i] );
                     }
                     switch( index )
                     {
