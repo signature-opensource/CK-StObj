@@ -23,12 +23,16 @@ sealed class PocoWalkGenerator
     readonly ICSCodeGenerationContext _context;
     readonly IPocoTypeSystem _typeSystem;
     readonly ITypeScope _walkerType;
+    readonly HashSet<string> _requested;
+    readonly Queue<(string Kind, IPocoType Type)> _todo;
 
     public PocoWalkGenerator( IActivityMonitor monitor, ICSCodeGenerationContext context, IPocoTypeSystem typeSystem )
     {
         _monitor = monitor;
         _context = context;
         _typeSystem = typeSystem;
+        _requested = new HashSet<string>();
+        _todo = new Queue<(string, IPocoType)>();
         _walkerType = context.Assembly.Code.Global.FindOrCreateNamespace( "CK.Core" )
                                                   .CreateType( "static class PocoWalker_CK" );
     }
@@ -50,8 +54,28 @@ sealed class PocoWalkGenerator
         }
         GenerateImmutableClasses( primaries );
         GenerateVisit( primaries );
+        while( _todo.TryDequeue( out var w ) )
+        {
+            GenerateHelper( w.Kind, w.Type );
+        }
         return true;
     }
+
+    /// <summary>
+    /// Requests the <c>W_i</c> (or <c>WI_i</c> for the read-only form) walk of a record or a collection.
+    /// </summary>
+    string Request( string kind, IPocoType n )
+    {
+        var name = $"{kind}_{n.Index}";
+        if( _requested.Add( name ) ) _todo.Enqueue( (kind, n) );
+        return name;
+    }
+
+    /// <summary>
+    /// Gets the expression typed as the read-only form of <paramref name="t"/>: a twin record member, a tuple cell and
+    /// a dictionary value are typed as the twin declares them.
+    /// </summary>
+    static string ImmutableAccess( IPocoType t, string expr ) => $"(({PocoCopyGenerator.ImmutableTypeName( t )}){expr})";
 
     /// <summary>
     /// The index of a node: its final type's, as <see cref="PocoDirectory.GetNonNullableFinalTypeIndex"/> returns it.
@@ -75,17 +99,13 @@ sealed class PocoWalkGenerator
          .Append( "d.Remember( this, state );" ).NewLine();
         foreach( var f in p.Fields )
         {
-            if( f.FieldAccess == PocoFieldAccessKind.AbstractReadOnly || !IsHandled( f.Type ) ) continue;
-            GenerateSlot( t, "Field", f.Index, index, f.Type, f.PrivateFieldName, immutable );
+            if( f.FieldAccess == PocoFieldAccessKind.AbstractReadOnly ) continue;
+            GenerateSlot( t, "Field", f.Index.ToString(), index, f.Type, f.PrivateFieldName, immutable );
         }
         t.Append( "d.Leave();" ).NewLine()
          .Append( "return v.Leave( n, state );" )
          .CloseBlock();
     }
-
-    // shortcut: Tasks 5 and 6 of the part 0 plan walk the records, the collections and the polymorphic values; until then
-    // their slots are not visited.
-    static bool IsHandled( IPocoType t ) => !t.IsPolymorphic && (PocoCopyGenerator.Normalize( t ) is IPrimaryPocoType || IsValue( t ));
 
     /// <summary>
     /// A basic value, an enum or a byte array (written as one value, like the JSON exporter does).
@@ -95,30 +115,55 @@ sealed class PocoWalkGenerator
 
     /// <summary>
     /// Writes a slot: <c>s</c>, then the value when <c>v.EnterSlot( state, s )</c> is true. The code reads
-    /// <paramref name="access"/> (once per test) and needs <c>v</c>, <c>d</c> and <c>state</c> in scope.
+    /// <paramref name="access"/> (once per test) and needs <c>v</c>, <c>d</c> and the <paramref name="state"/> variable
+    /// in scope. <paramref name="index"/> is a C# expression.
     /// </summary>
-    void GenerateSlot( ITypeScope code, string kind, int index, int ownerIndex, IPocoType t, string access, bool immutable )
+    void GenerateSlot( ITypeScope code, string kind, string index, int ownerIndex, IPocoType t, string access, bool immutable, string state = "state" )
     {
+        // shortcut: Task 6 of the part 0 plan walks the polymorphic values; until then their slots are not visited.
+        if( t.IsPolymorphic ) return;
         // The static type's index: the exchange filters test it (its nullability doesn't matter, they use index >> 1).
         int typeIndex = t.Index;
         code.OpenBlock()
             .Append( "var s = new global::CK.Core.PocoSlot( global::CK.Core.PocoSlotKind." ).Append( kind ).Append( ", " ).Append( index )
             .Append( ", " ).Append( ownerIndex ).Append( ", " ).Append( typeIndex ).Append( ", false, d.InSet( " ).Append( typeIndex ).Append( " ) );" ).NewLine()
-            .Append( "if( v.EnterSlot( state, s ) )" )
+            .Append( "if( v.EnterSlot( " ).Append( state ).Append( ", s ) )" )
             .OpenBlock();
-        GenerateValue( code, t, access, immutable );
+        GenerateValue( code, t, access, immutable, state );
         code.CloseBlock()
             .CloseBlock();
     }
 
-    void GenerateValue( ITypeScope code, IPocoType t, string access, bool immutable )
+    void GenerateValue( ITypeScope code, IPocoType t, string access, bool immutable, string state )
     {
-        const string nullValue = "if( TV.VisitsValues ) v.Value<object?>( state, s, null );";
-        if( PocoCopyGenerator.Normalize( t ) is IPrimaryPocoType p )
+        var nullValue = $"if( TV.VisitsValues ) v.Value<object?>( {state}, s, null );";
+        var n = PocoCopyGenerator.Normalize( t );
+        if( n is IPrimaryPocoType p )
         {
             var cls = immutable ? PocoCopyGenerator.ImmutableClassName( p ) : p.ImplTypeName;
             if( t.IsNullable ) code.Append( "if( " ).Append( access ).Append( " == null ) { " ).Append( nullValue ).Append( " } else " );
-            code.Append( "v.Child( state, s, ((" ).Append( cls ).Append( ")" ).Append( access ).Append( ").Walk_CK<TV, TR>( ref v, d ) );" ).NewLine();
+            code.Append( "v.Child( " ).Append( state ).Append( ", s, ((" ).Append( cls ).Append( ")" ).Append( access ).Append( ").Walk_CK<TV, TR>( ref v, d ) );" ).NewLine();
+            return;
+        }
+        if( !IsValue( t ) )
+        {
+            var helper = $"{_walker}.{Request( immutable ? "WI" : "W", n )}<TV, TR>";
+            if( n is IRecordPocoType )
+            {
+                if( t.IsNullable )
+                {
+                    code.Append( "if( " ).Append( access ).Append( ".HasValue ) v.Child( " ).Append( state ).Append( ", s, " ).Append( helper )
+                        .Append( "( ref v, d, " ).Append( access ).Append( ".Value ) ); else { " ).Append( nullValue ).Append( " }" ).NewLine();
+                }
+                else
+                {
+                    code.Append( "v.Child( " ).Append( state ).Append( ", s, " ).Append( helper ).Append( "( ref v, d, " ).Append( access ).Append( " ) );" ).NewLine();
+                }
+                return;
+            }
+            Throw.DebugAssert( n is ICollectionPocoType );
+            if( t.IsNullable ) code.Append( "if( " ).Append( access ).Append( " == null ) { " ).Append( nullValue ).Append( " } else " );
+            code.Append( "v.Child( " ).Append( state ).Append( ", s, " ).Append( helper ).Append( "( ref v, d, " ).Append( access ).Append( " ) );" ).NewLine();
             return;
         }
         // An enum is visited as its underlying type.
@@ -126,19 +171,95 @@ sealed class PocoWalkGenerator
         code.Append( "if( TV.VisitsValues )" ).OpenBlock();
         if( t.IsNullable && t.Type.IsValueType )
         {
-            code.Append( "if( " ).Append( access ).Append( ".HasValue ) v.Value( state, s, " ).Append( cast ).Append( access ).Append( ".Value );" ).NewLine()
-                .Append( "else v.Value<object?>( state, s, null );" ).NewLine();
+            code.Append( "if( " ).Append( access ).Append( ".HasValue ) v.Value( " ).Append( state ).Append( ", s, " ).Append( cast ).Append( access ).Append( ".Value );" ).NewLine()
+                .Append( "else v.Value<object?>( " ).Append( state ).Append( ", s, null );" ).NewLine();
         }
         else if( t.IsNullable )
         {
-            code.Append( "if( " ).Append( access ).Append( " == null ) v.Value<object?>( state, s, null );" ).NewLine()
-                .Append( "else v.Value( state, s, " ).Append( access ).Append( " );" ).NewLine();
+            code.Append( "if( " ).Append( access ).Append( " == null ) v.Value<object?>( " ).Append( state ).Append( ", s, null );" ).NewLine()
+                .Append( "else v.Value( " ).Append( state ).Append( ", s, " ).Append( access ).Append( " );" ).NewLine();
         }
         else
         {
-            code.Append( "v.Value( state, s, " ).Append( cast ).Append( access ).Append( " );" ).NewLine();
+            code.Append( "v.Value( " ).Append( state ).Append( ", s, " ).Append( cast ).Append( access ).Append( " );" ).NewLine();
         }
         code.CloseBlock();
+    }
+
+    /// <summary>
+    /// Writes <c>W_i</c> (mutable) or <c>WI_i</c> (the read-only form that the copy generator writes: an array, a
+    /// covariant list, a <c>D_i</c>, a twin record...): records are not tracked, collections are.
+    /// </summary>
+    void GenerateHelper( string kind, IPocoType n )
+    {
+        bool immutable = kind == "WI";
+        var imm = immutable ? "true" : "false";
+        string tN = immutable ? PocoCopyGenerator.ImmutableTypeName( n ) : n.ImplTypeName;
+        int index = FinalIndex( n );
+        var c = _walkerType;
+        c.Append( "internal static TR " ).Append( kind ).Append( "_" ).Append( n.Index ).Append( "<TV, TR>( ref TV v, global::CK.Core.PocoVisitDriver d, " )
+         .Append( n is IRecordPocoType ? "in " : "" ).Append( tN ).Append( " o ) where TV : struct, global::CK.Core.IPocoVisitor<TR> where TR : allows ref struct" )
+         .OpenBlock();
+        if( n is IRecordPocoType r )
+        {
+            c.Append( "var n = new global::CK.Core.PocoNode( global::CK.Core.PocoNodeKind." ).Append( r.IsAnonymous ? "AnonymousRecord" : "Record" )
+             .Append( ", " ).Append( index ).Append( ", null, " ).Append( imm ).Append( ", d.InSet( " ).Append( index ).Append( " ) );" ).NewLine()
+             .Append( "if( !v.Enter( n, out var state ) ) return v.Leave( n, state );" ).NewLine();
+            foreach( var f in r.Fields )
+            {
+                var access = r.IsAnonymous ? $"o.Item{f.Index + 1}" : $"o.{f.Name}";
+                GenerateSlot( c, r.IsAnonymous ? "Cell" : "Field", f.Index.ToString(), index, f.Type, immutable ? ImmutableAccess( f.Type, access ) : access, immutable );
+            }
+            c.Append( "return v.Leave( n, state );" )
+             .CloseBlock();
+            return;
+        }
+        var coll = (ICollectionPocoType)n;
+        bool isDictionary = coll.Kind == PocoTypeKind.Dictionary;
+        var stringKeys = isDictionary && coll.ItemTypes[0].Type == typeof( string ) ? "true" : "false";
+        c.Append( "var n = new global::CK.Core.PocoNode( global::CK.Core.PocoNodeKind." ).Append( isDictionary ? "Dictionary" : "Collection" )
+         .Append( ", " ).Append( index ).Append( ", o, " ).Append( imm ).Append( ", d.InSet( " ).Append( index ).Append( " )" )
+         .Append( isDictionary ? $", {stringKeys}" : "" ).Append( " );" ).NewLine()
+         .Append( "if( !d.TryEnter( o, out var remembered, out var isCycle ) ) return v.Reference( n, remembered, isCycle );" ).NewLine()
+         .Append( "if( !v.Enter( n, out var state ) )" )
+         .OpenBlock()
+         .Append( "d.Leave();" ).NewLine()
+         .Append( "return v.Leave( n, state );" )
+         .CloseBlock()
+         .Append( "d.Remember( o, state );" ).NewLine()
+         .Append( "int i = 0;" ).NewLine();
+        if( isDictionary )
+        {
+            // The Item slot describes the entry's value; the Entry node holds the Key and Value slots.
+            var value = coll.ItemTypes[1];
+            c.Append( "foreach( var kv in o )" )
+             .OpenBlock()
+             .Append( "var si = new global::CK.Core.PocoSlot( global::CK.Core.PocoSlotKind.Item, i++, " ).Append( index ).Append( ", " ).Append( value.Index )
+             .Append( ", " ).Append( value.IsPolymorphic ? "true" : "false" ).Append( ", d.InSet( " ).Append( value.Index ).Append( " ) );" ).NewLine()
+             .Append( "if( v.EnterSlot( state, si ) )" )
+             .OpenBlock()
+             .Append( "var en = new global::CK.Core.PocoNode( global::CK.Core.PocoNodeKind.Entry, " ).Append( index ).Append( ", null, " ).Append( imm )
+             .Append( ", d.InSet( " ).Append( index ).Append( " ), " ).Append( stringKeys ).Append( " );" ).NewLine()
+             .Append( "if( v.Enter( en, out var es ) )" )
+             .OpenBlock();
+            GenerateSlot( c, "Key", "0", index, coll.ItemTypes[0], "kv.Key", immutable, "es" );
+            GenerateSlot( c, "Value", "1", index, value, immutable ? ImmutableAccess( value, "kv.Value" ) : "kv.Value", immutable, "es" );
+            c.CloseBlock()
+             .Append( "v.Child( state, si, v.Leave( en, es ) );" )
+             .CloseBlock()
+             .CloseBlock();
+        }
+        else
+        {
+            c.Append( "foreach( var e in o )" )
+             .OpenBlock();
+            GenerateSlot( c, "Item", "i", index, coll.ItemTypes[0], "e", immutable );
+            c.Append( "++i;" )
+             .CloseBlock();
+        }
+        c.Append( "d.Leave();" ).NewLine()
+         .Append( "return v.Leave( n, state );" )
+         .CloseBlock();
     }
 
     /// <summary>
