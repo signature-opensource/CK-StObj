@@ -93,7 +93,7 @@ sealed partial class PocoCopyGenerator
     /// <summary>
     /// Gets the C# type of the read-only form of a value of type <paramref name="t"/>.
     /// </summary>
-    static string ImmutableTypeName( IPocoType t ) => Normalize( t ) switch
+    internal static string ImmutableTypeName( IPocoType t ) => Normalize( t ) switch
     {
         IPrimaryPocoType p => ImmutableClassName( p ),
         IAbstractPocoType a => GetTwin( a.Type )!.ToCSharpName(),
@@ -169,7 +169,7 @@ sealed partial class PocoCopyGenerator
     /// Gets the C# type that the twin declares for a value of type <paramref name="t"/> (the mapping of the
     /// CK.Abstractions source generator).
     /// </summary>
-    static string TwinTypeName( IPocoType t )
+    internal static string TwinTypeName( IPocoType t )
     {
         switch( Normalize( t ) )
         {

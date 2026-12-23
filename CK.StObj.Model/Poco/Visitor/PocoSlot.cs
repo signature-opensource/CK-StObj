@@ -40,7 +40,9 @@ public readonly struct PocoSlot
     public int OwnerTypeIndex { get; }
 
     /// <summary>
-    /// Gets the value's type index: in a polymorphic slot, the index of the runtime type. -1 if unknown.
+    /// Gets the value's type index: the slot's static type, whose index the exchange filters test; in a polymorphic
+    /// slot, the runtime type's final index (see <see cref="PocoNode.TypeIndex"/>). -1 if unknown.
+    /// <c>TypeIndex &gt;&gt; 1</c> identifies the type whatever its nullability.
     /// </summary>
     public int TypeIndex { get; }
 

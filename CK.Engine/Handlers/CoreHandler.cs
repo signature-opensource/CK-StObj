@@ -123,13 +123,13 @@ sealed class CoreHandler
                                 ? group.GeneratedAssembly.Path
                                 : default;
             using( monitor.OpenInfo( group.CompileOption == CompileOption.Compile
-                                        ? $"Compiling source code (using C# v12.0 language version) and saving to '{targetPath}'."
-                                        : "Only parsing source code, using C# v12.0 language version (skipping compilation)." ) )
+                                        ? $"Compiling source code (using C# v14.0 language version) and saving to '{targetPath}'."
+                                        : "Only parsing source code, using C# v14.0 language version (skipping compilation)." ) )
             {
                 var result = CodeGenerator.Generate( code,
                                                      targetPath.IsEmptyPath ? null : targetPath,
                                                      ws.AssemblyReferences,
-                                                     new CSharpParseOptions( LanguageVersion.CSharp12 ) );
+                                                     new CSharpParseOptions( LanguageVersion.CSharp14 ) );
 
                 result.LogResult( monitor );
                 if( result.Success )

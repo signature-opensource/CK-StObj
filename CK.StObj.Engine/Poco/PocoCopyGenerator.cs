@@ -212,7 +212,7 @@ sealed partial class PocoCopyGenerator
     // like the UserMessage) and the read-only compliant records only contain immutable values.
     static bool IsImmutable( IPocoType t ) => t.IsReadOnlyCompliant || t.Kind is PocoTypeKind.Basic or PocoTypeKind.Enum;
 
-    static IPocoType Normalize( IPocoType t )
+    internal static IPocoType Normalize( IPocoType t )
     {
         var n = t.NonNullable;
         return n is ISecondaryPocoType s ? s.PrimaryPocoType : n;

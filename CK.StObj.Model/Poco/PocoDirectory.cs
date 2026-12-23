@@ -1,5 +1,6 @@
 using CK.Setup;
 using System;
+using System.Collections.Immutable;
 
 namespace CK.Core;
 
@@ -43,4 +44,28 @@ public abstract class PocoDirectory : IRealObject
     /// <returns>A zero or positive index if the type is a registered, -1 otherwise.</returns>
     public abstract int GetNonNullableFinalTypeIndex( Type t );
 
+    /// <summary>
+    /// Visits a value that a Poco can hold (a Poco, mutable or immutable, a record, a collection, a basic value or null)
+    /// with a struct visitor. The walk is generated: no reflection is used.
+    /// <para>
+    /// The root is a <see cref="PocoSlotKind.Root"/> slot: when <see cref="IPocoVisitor{TResult}.EnterSlot"/> returns
+    /// false for it, nothing is visited and the default result is returned. A node root returns its own result
+    /// (<see cref="IPocoVisitor{TResult}.Child"/> is not called); a value root returns the default result.
+    /// </para>
+    /// </summary>
+    /// <typeparam name="TV">The visitor type.</typeparam>
+    /// <typeparam name="TR">The result of a node.</typeparam>
+    /// <param name="visitor">The visitor.</param>
+    /// <param name="root">The value to visit.</param>
+    /// <param name="mode">How a Poco or a collection met more than once is handled.</param>
+    /// <param name="includedTypes">
+    /// The type set: the flags of an <c>ExchangeableRuntimeFilter</c> (see <see cref="PocoNode.InSet"/>). Default means every type.
+    /// </param>
+    /// <returns>The root's result.</returns>
+    public abstract TR Visit<TV, TR>( ref TV visitor,
+                                      object? root,
+                                      PocoVisitMode mode = PocoVisitMode.None,
+                                      ImmutableArray<int> includedTypes = default )
+        where TV : struct, IPocoVisitor<TR>
+        where TR : allows ref struct;
 }
