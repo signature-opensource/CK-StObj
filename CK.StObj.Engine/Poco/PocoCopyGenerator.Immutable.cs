@@ -397,7 +397,7 @@ sealed partial class PocoCopyGenerator
         var c = _copierType;
         // The read-only form of each final type that has one: the first (lowest index) of the final types that share a
         // form is rebuilt by ToMutableAny (only anonymous records can share one: (List<string>,int) and (string[],int)).
-        var forms = new Dictionary<string, IPocoType>();
+        var forms = _readOnlyForms;
         c.Append( "internal static object? ToImmutableAny( object? v )" )
          .OpenBlock()
          .Append( "switch( v )" )

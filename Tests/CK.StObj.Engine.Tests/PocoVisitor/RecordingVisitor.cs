@@ -21,6 +21,11 @@ public struct RecordingVisitor : IPocoVisitor<int>
     /// </summary>
     public HashSet<int> RefusedTypes { get; }
 
+    /// <summary>
+    /// When true, a slot line also shows its type index, " poly" when polymorphic and " out" when not in the set.
+    /// </summary>
+    public bool Details { get; set; }
+
     public static bool VisitsValues => true;
 
     public bool Enter( in PocoNode n, out object? state )
@@ -32,7 +37,7 @@ public struct RecordingVisitor : IPocoVisitor<int>
 
     public bool EnterSlot( object? state, in PocoSlot s )
     {
-        Trace.Add( $"Slot {s.Kind} {s.Index}" );
+        Trace.Add( $"Slot {s.Kind} {s.Index}" + (Details ? $" {s.TypeIndex}{(s.IsPolymorphic ? " poly" : "")}{(s.InSet ? "" : " out")}" : "") );
         return true;
     }
 

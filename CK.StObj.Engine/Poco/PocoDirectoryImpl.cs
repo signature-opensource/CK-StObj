@@ -267,7 +267,8 @@ public sealed class PocoDirectoryImpl : CSCodeGeneratorType
         }
         ImplementFinalTypeIndex( finalTypeIndex, ts );
         // The walk reads the read-only classes that the copy generator writes.
-        return new PocoCopyGenerator( monitor, c, ts ).Run() && new PocoWalkGenerator( monitor, c, ts ).Run()
+        var copier = new PocoCopyGenerator( monitor, c, ts );
+        return copier.Run() && new PocoWalkGenerator( monitor, c, ts, copier.ReadOnlyForms ).Run()
                 ? CSCodeGenerationResult.Success
                 : CSCodeGenerationResult.Failed;
     }

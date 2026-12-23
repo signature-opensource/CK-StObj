@@ -43,6 +43,7 @@ sealed partial class PocoCopyGenerator
     readonly HashSet<string> _requested;
     readonly Queue<(string Kind, IPocoType Type)> _todo;
     readonly ITypeScope _copierType;
+    readonly Dictionary<string, IPocoType> _readOnlyForms;
 
     public PocoCopyGenerator( IActivityMonitor monitor, ICSCodeGenerationContext context, IPocoTypeSystem typeSystem )
     {
@@ -51,6 +52,7 @@ sealed partial class PocoCopyGenerator
         _typeSystem = typeSystem;
         _requested = new HashSet<string>();
         _todo = new Queue<(string, IPocoType)>();
+        _readOnlyForms = new Dictionary<string, IPocoType>();
         _copierType = context.Assembly.Code.Global.FindOrCreateNamespace( "CK.Core" )
                                                   .CreateType( "static class PocoCopier_CK" );
     }
@@ -211,6 +213,12 @@ sealed partial class PocoCopyGenerator
     // The basic types are immutable (even when they are not read-only compliant because they have no value equality,
     // like the UserMessage) and the read-only compliant records only contain immutable values.
     static bool IsImmutable( IPocoType t ) => t.IsReadOnlyCompliant || t.Kind is PocoTypeKind.Basic or PocoTypeKind.Enum;
+
+    /// <summary>
+    /// Gets the read-only forms that an object holds (the keys of <c>ReadOnlyTypes</c>, relative to the copier class) and
+    /// their final type. Available once <see cref="Run"/> succeeded.
+    /// </summary>
+    internal IReadOnlyDictionary<string, IPocoType> ReadOnlyForms => _readOnlyForms;
 
     internal static IPocoType Normalize( IPocoType t )
     {

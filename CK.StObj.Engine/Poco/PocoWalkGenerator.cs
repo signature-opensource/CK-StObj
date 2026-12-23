@@ -11,12 +11,17 @@ namespace CK.Setup;
 /// <para>
 /// Each Poco class and its nested <c>Immutable_CK</c> have <c>Walk_CK&lt;TV, TR&gt;( ref TV v, PocoVisitDriver d )</c>
 /// (the fields are private: the walk is inside the class, as <c>CopyFrom_CK</c> is). The
-/// <c>CK.Core.PocoWalker_CK</c> static class contains the helpers for the other types.
+/// <c>CK.Core.PocoWalker_CK</c> static class contains the helpers for the other types: <c>W_i</c> (a record or a
+/// collection), <c>WI_i</c> (its read-only form: an array, a covariant list, a <c>D_i</c>, a twin record...), <c>WO_i</c>
+/// (the <c>O_i</c> read-only form of a collection held by an object) and <c>Any</c>, that dispatches a polymorphic value
+/// on its runtime type.
 /// </para>
 /// </summary>
 sealed class PocoWalkGenerator
 {
     const string _walker = "CK.Core.PocoWalker_CK";
+    const string _copier = "CK.Core.PocoCopier_CK";
+    const string _constraints = " where TV : struct, global::CK.Core.IPocoVisitor<TR> where TR : allows ref struct";
     const string _typeParameters = "<TV, TR>( ref TV v, global::CK.Core.PocoVisitDriver d ) where TV : struct, global::CK.Core.IPocoVisitor<TR> where TR : allows ref struct";
 
     readonly IActivityMonitor _monitor;
@@ -25,9 +30,11 @@ sealed class PocoWalkGenerator
     readonly ITypeScope _walkerType;
     readonly HashSet<string> _requested;
     readonly Queue<(string Kind, IPocoType Type)> _todo;
+    readonly IReadOnlyDictionary<string, IPocoType> _readOnlyForms;
 
-    public PocoWalkGenerator( IActivityMonitor monitor, ICSCodeGenerationContext context, IPocoTypeSystem typeSystem )
+    public PocoWalkGenerator( IActivityMonitor monitor, ICSCodeGenerationContext context, IPocoTypeSystem typeSystem, IReadOnlyDictionary<string, IPocoType> readOnlyForms )
     {
+        _readOnlyForms = readOnlyForms;
         _monitor = monitor;
         _context = context;
         _typeSystem = typeSystem;
@@ -53,7 +60,8 @@ sealed class PocoWalkGenerator
             GeneratePocoWalk( tB.FindType( "Immutable_CK" )!, p, immutable: true );
         }
         GenerateImmutableClasses( primaries );
-        GenerateVisit( primaries );
+        GenerateVisit();
+        GenerateAny( primaries );
         while( _todo.TryDequeue( out var w ) )
         {
             GenerateHelper( w.Kind, w.Type );
@@ -120,8 +128,13 @@ sealed class PocoWalkGenerator
     /// </summary>
     void GenerateSlot( ITypeScope code, string kind, string index, int ownerIndex, IPocoType t, string access, bool immutable, string state = "state" )
     {
-        // shortcut: Task 6 of the part 0 plan walks the polymorphic values; until then their slots are not visited.
-        if( t.IsPolymorphic ) return;
+        if( t.IsPolymorphic )
+        {
+            // The runtime type decides (its index is the slot's); a null keeps the static type's index.
+            code.Append( _walker ).Append( ".Any<TV, TR>( ref v, d, " ).Append( state ).Append( ", global::CK.Core.PocoSlotKind." ).Append( kind )
+                .Append( ", " ).Append( index ).Append( ", " ).Append( ownerIndex ).Append( ", " ).Append( t.Index ).Append( ", " ).Append( access ).Append( " );" ).NewLine();
+            return;
+        }
         // The static type's index: the exchange filters test it (its nullability doesn't matter, they use index >> 1).
         int typeIndex = t.Index;
         code.OpenBlock()
@@ -192,13 +205,14 @@ sealed class PocoWalkGenerator
     /// </summary>
     void GenerateHelper( string kind, IPocoType n )
     {
-        bool immutable = kind == "WI";
+        bool immutable = kind != "W";
         var imm = immutable ? "true" : "false";
-        string tN = immutable ? PocoCopyGenerator.ImmutableTypeName( n ) : n.ImplTypeName;
+        string tN = kind switch { "W" => n.ImplTypeName, "WI" => PocoCopyGenerator.ImmutableTypeName( n ), _ => $"{_copier}.O_{n.Index}" };
         int index = FinalIndex( n );
         var c = _walkerType;
         c.Append( "internal static TR " ).Append( kind ).Append( "_" ).Append( n.Index ).Append( "<TV, TR>( ref TV v, global::CK.Core.PocoVisitDriver d, " )
-         .Append( n is IRecordPocoType ? "in " : "" ).Append( tN ).Append( " o ) where TV : struct, global::CK.Core.IPocoVisitor<TR> where TR : allows ref struct" )
+         // The record is scoped: Dispatch returns the walk of an unboxed (temporary) record.
+         .Append( n is IRecordPocoType ? "scoped in " : "" ).Append( tN ).Append( " o ) where TV : struct, global::CK.Core.IPocoVisitor<TR> where TR : allows ref struct" )
          .OpenBlock();
         if( n is IRecordPocoType r )
         {
@@ -233,9 +247,18 @@ sealed class PocoWalkGenerator
             // The Item slot describes the entry's value; the Entry node holds the Key and Value slots.
             var value = coll.ItemTypes[1];
             c.Append( "foreach( var kv in o )" )
-             .OpenBlock()
-             .Append( "var si = new global::CK.Core.PocoSlot( global::CK.Core.PocoSlotKind.Item, i++, " ).Append( index ).Append( ", " ).Append( value.Index )
-             .Append( ", " ).Append( value.IsPolymorphic ? "true" : "false" ).Append( ", d.InSet( " ).Append( value.Index ).Append( " ) );" ).NewLine()
+             .OpenBlock();
+            if( value.IsPolymorphic )
+            {
+                c.Append( "int vi = kv.Value == null ? " ).Append( value.Index ).Append( " : IndexOf( kv.Value, out _ );" ).NewLine()
+                 .Append( "var si = new global::CK.Core.PocoSlot( global::CK.Core.PocoSlotKind.Item, i++, " ).Append( index ).Append( ", vi, true, vi >= 0 && d.InSet( vi ) );" ).NewLine();
+            }
+            else
+            {
+                c.Append( "var si = new global::CK.Core.PocoSlot( global::CK.Core.PocoSlotKind.Item, i++, " ).Append( index ).Append( ", " ).Append( value.Index )
+                 .Append( ", false, d.InSet( " ).Append( value.Index ).Append( " ) );" ).NewLine();
+            }
+            c
              .Append( "if( v.EnterSlot( state, si ) )" )
              .OpenBlock()
              .Append( "var en = new global::CK.Core.PocoNode( global::CK.Core.PocoNodeKind.Entry, " ).Append( index ).Append( ", null, " ).Append( imm )
@@ -275,7 +298,7 @@ sealed class PocoWalkGenerator
         _walkerType.Append( "};" ).NewLine();
     }
 
-    void GenerateVisit( List<IPrimaryPocoType> primaries )
+    void GenerateVisit()
     {
         var pd = _context.Assembly.Code.Global.FindOrCreateAutoImplementedClass( _monitor, typeof( PocoDirectory ) );
         pd.GeneratedByComment()
@@ -288,37 +311,123 @@ sealed class PocoWalkGenerator
           .Append( "if( visitor.EnterSlot( null, sn ) && TV.VisitsValues ) visitor.Value<object?>( null, sn, null );" ).NewLine()
           .Append( "return default;" )
           .CloseBlock()
-          .Append( "var t = root.GetType();" ).NewLine()
-          .Append( "int i = NonNullableFinalTypes.GetValueOrDefault( t, -1 );" ).NewLine()
-          .Append( "bool immutable = i < 0;" ).NewLine()
-          .Append( "if( immutable ) i = " ).Append( _walker ).Append( ".ImmutableClasses.GetValueOrDefault( t, -1 );" ).NewLine()
-          .Append( "if( i >= 0 )" )
-          .OpenBlock()
-          .Append( "var s = new global::CK.Core.PocoSlot( global::CK.Core.PocoSlotKind.Root, 0, -1, i, true, d.InSet( i ) );" ).NewLine()
+          .Append( "int i = " ).Append( _walker ).Append( ".IndexOf( root, out bool immutable );" ).NewLine()
+          .Append( "var s = new global::CK.Core.PocoSlot( global::CK.Core.PocoSlotKind.Root, 0, -1, i, true, i >= 0 && d.InSet( i ) );" ).NewLine()
           .Append( "if( !visitor.EnterSlot( null, s ) ) return default;" ).NewLine()
-          .Append( "if( immutable )" )
-          .OpenBlock()
-          .Append( "switch( i )" )
-          .OpenBlock();
-        foreach( var p in primaries )
-        {
-            pd.Append( "case " ).Append( FinalIndex( p ) ).Append( ": return ((" ).Append( PocoCopyGenerator.ImmutableClassName( p ) ).Append( ")root).Walk_CK<TV, TR>( ref visitor, d );" ).NewLine();
-        }
-        pd.CloseBlock()
-          .CloseBlock()
-          .Append( "else" )
-          .OpenBlock()
-          .Append( "switch( i )" )
-          .OpenBlock();
-        foreach( var p in primaries )
-        {
-            pd.Append( "case " ).Append( FinalIndex( p ) ).Append( ": return ((" ).Append( p.ImplTypeName ).Append( ")root).Walk_CK<TV, TR>( ref visitor, d );" ).NewLine();
-        }
-        pd.CloseBlock()
-          .CloseBlock()
-          .CloseBlock()
-          // shortcut: Task 6 of the part 0 plan dispatches every final type; until then only the Pocos are roots.
-          .Append( "throw new global::System.ArgumentException( $\"Unable to visit a '{t}': it is not a Poco.\", nameof( root ) );" )
+          .Append( "return " ).Append( _walker ).Append( ".Dispatch<TV, TR>( ref visitor, d, null, s, root, immutable, out _ );" )
           .CloseBlock();
+    }
+
+    /// <summary>
+    /// Writes <c>IndexOf</c> (the index of a runtime type: its final type's, or its family's for a read-only form),
+    /// <c>Dispatch</c> (walks a node or calls <c>Value</c>) and <c>Any</c> (a polymorphic slot).
+    /// </summary>
+    void GenerateAny( List<IPrimaryPocoType> primaries )
+    {
+        var c = _walkerType;
+        c.Append( "internal static int IndexOf( object o, out bool immutable )" )
+         .OpenBlock()
+         .Append( "var t = o.GetType();" ).NewLine()
+         .Append( "int i = CK.Core.PocoDirectory_CK.NonNullableFinalTypes.GetValueOrDefault( t, -1 );" ).NewLine()
+         .Append( "immutable = i < 0;" ).NewLine()
+         .Append( "if( immutable )" )
+         .OpenBlock()
+         .Append( "i = ImmutableClasses.GetValueOrDefault( t, -1 );" ).NewLine()
+         .Append( "if( i < 0 ) i = " ).Append( _copier ).Append( ".ReadOnlyTypes.GetValueOrDefault( t, -1 );" )
+         .CloseBlock()
+         .Append( "return i;" )
+         .CloseBlock();
+
+        c.Append( "internal static void Any<TV, TR>( ref TV v, global::CK.Core.PocoVisitDriver d, object? state, global::CK.Core.PocoSlotKind kind, int index, int ownerIndex, int staticIndex, object? o )" )
+         .Append( _constraints )
+         .OpenBlock()
+         .Append( "if( o == null )" )
+         .OpenBlock()
+         .Append( "var sn = new global::CK.Core.PocoSlot( kind, index, ownerIndex, staticIndex, true, d.InSet( staticIndex ) );" ).NewLine()
+         .Append( "if( v.EnterSlot( state, sn ) && TV.VisitsValues ) v.Value<object?>( state, sn, null );" ).NewLine()
+         .Append( "return;" )
+         .CloseBlock()
+         .Append( "int i = IndexOf( o, out bool immutable );" ).NewLine()
+         .Append( "var s = new global::CK.Core.PocoSlot( kind, index, ownerIndex, i, true, i >= 0 && d.InSet( i ) );" ).NewLine()
+         .Append( "if( !v.EnterSlot( state, s ) ) return;" ).NewLine()
+         .Append( "var r = Dispatch<TV, TR>( ref v, d, state, s, o, immutable, out bool isNode );" ).NewLine()
+         .Append( "if( isNode ) v.Child( state, s, r );" )
+         .CloseBlock();
+
+        // The slot is scoped: the result of a node walk can be returned (by Visit).
+        c.Append( "internal static TR Dispatch<TV, TR>( ref TV v, global::CK.Core.PocoVisitDriver d, object? state, scoped in global::CK.Core.PocoSlot s, object o, bool immutable, out bool isNode )" )
+         .Append( _constraints )
+         .OpenBlock()
+         .Append( "isNode = true;" ).NewLine()
+         .Append( "if( immutable )" )
+         .OpenBlock()
+         .Append( "switch( s.TypeIndex )" )
+         .OpenBlock();
+        foreach( var p in primaries )
+        {
+            c.Append( "case " ).Append( FinalIndex( p ) ).Append( ": return ((" ).Append( PocoCopyGenerator.ImmutableClassName( p ) ).Append( ")o).Walk_CK<TV, TR>( ref v, d );" ).NewLine();
+        }
+        foreach( var (form, t) in _readOnlyForms )
+        {
+            c.Append( "case " ).Append( t.Index ).Append( ": " );
+            if( IsValue( t ) )
+            {
+                // shortcut: the read-only form of a byte array (a ReadOnlyCollection<byte>) is one value, not a byte[]; a
+                // visitor that needs the bytes handles IReadOnlyList<byte>.
+                c.Append( "isNode = false; if( TV.VisitsValues ) v.Value<System.Collections.Generic.IReadOnlyList<byte>>( state, s, (System.Collections.Generic.IReadOnlyList<byte>)o ); return default;" ).NewLine();
+            }
+            else if( form.StartsWith( "O_" ) )
+            {
+                c.Append( "return " ).Append( Request( "WO", t ) ).Append( "<TV, TR>( ref v, d, (" ).Append( _copier ).Append( "." ).Append( form ).Append( ")o );" ).NewLine();
+            }
+            else
+            {
+                var n = PocoCopyGenerator.Normalize( t );
+                c.Append( "return " ).Append( Request( "WI", n ) ).Append( "<TV, TR>( ref v, d, (" ).Append( PocoCopyGenerator.ImmutableTypeName( n ) ).Append( ")o );" ).NewLine();
+            }
+        }
+        c.CloseBlock()
+         .CloseBlock()
+         .Append( "else" )
+         .OpenBlock()
+         .Append( "switch( s.TypeIndex )" )
+         .OpenBlock();
+        var values = new List<IPocoType>();
+        foreach( var t in _typeSystem.NonNullableFinalTypes )
+        {
+            var n = PocoCopyGenerator.Normalize( t );
+            if( n is IPrimaryPocoType )
+            {
+                c.Append( "case " ).Append( t.Index ).Append( ": return ((" ).Append( n.ImplTypeName ).Append( ")o).Walk_CK<TV, TR>( ref v, d );" ).NewLine();
+            }
+            else if( !IsValue( t ) && n is IRecordPocoType or ICollectionPocoType )
+            {
+                c.Append( "case " ).Append( t.Index ).Append( ": return " ).Append( Request( "W", n ) ).Append( "<TV, TR>( ref v, d, (" ).Append( n.ImplTypeName ).Append( ")o );" ).NewLine();
+            }
+            else
+            {
+                values.Add( t );
+            }
+        }
+        c.CloseBlock()
+         .CloseBlock()
+         .Append( "isNode = false;" ).NewLine()
+         .Append( "if( TV.VisitsValues )" )
+         .OpenBlock()
+         .Append( "switch( s.TypeIndex )" )
+         .OpenBlock();
+        foreach( var t in values )
+        {
+            var n = PocoCopyGenerator.Normalize( t );
+            // An enum is visited as its underlying type.
+            var cast = n is IEnumPocoType e ? $"({e.UnderlyingType.ImplTypeName})({n.ImplTypeName})o" : $"({n.ImplTypeName})o";
+            c.Append( "case " ).Append( t.Index ).Append( ": v.Value( state, s, " ).Append( cast ).Append( " ); break;" ).NewLine();
+        }
+        // An unknown type (index -1): the visitor decides.
+        c.Append( "default: v.Value<object>( state, s, o ); break;" )
+         .CloseBlock()
+         .CloseBlock()
+         .Append( "return default;" )
+         .CloseBlock();
     }
 }
