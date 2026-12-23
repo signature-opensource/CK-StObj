@@ -14,6 +14,7 @@
   <Folder Name="/Tests/">
     <File Path="Tests/TestHelper.config" />
     <Project Path="Tests/CK.BinarySerialization.IPoco.Tests/CK.BinarySerialization.IPoco.Tests.csproj" />
+    <Project Path="Tests/CK.Poco.Exc.Json.Benchmarks/CK.Poco.Exc.Json.Benchmarks.csproj" />
     <Project Path="Tests/CK.Poco.Exc.Json.Tests/CK.Poco.Exc.Json.Tests.csproj" />
     <Project Path="Tests/CK.StObj.Engine.Tests/CK.StObj.Engine.Tests.csproj" />
   </Folder>
