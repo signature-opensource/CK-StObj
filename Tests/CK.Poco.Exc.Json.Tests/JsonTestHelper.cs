@@ -62,6 +62,11 @@ public static class JsonTestHelper
                                    Action<string>? text = null )
         where T : class, IPoco
     {
+        if( o != null )
+        {
+            AssertSameAsGenerated( directory, o, exportOptions ?? PocoJsonExportOptions.Default );
+            AssertSameAsGenerated( directory, o, PocoJsonExportOptions.ToStringDefault );
+        }
         using( var recyclableStream = Util.RecyclableStreamManager.GetStream() )
         {
             DoRoundTrip( directory, o, exportOptions, importOptions, text, recyclableStream );

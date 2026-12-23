@@ -1,5 +1,6 @@
 using CK.Core;
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -13,6 +14,11 @@ namespace CK.Poco.Exc.Json;
 /// </summary>
 public struct PocoJsonWriter : IPocoVisitor<bool>
 {
+    // The state of a dictionary: its Item slots describe the entries (no envelope). And the state of an entry whose
+    // key is a string, written as a property name.
+    static readonly object _dictionaryState = new object();
+    static readonly object _stringKeyEntryState = new object();
+
     readonly Utf8JsonWriter _w;
     readonly PocoJsonWriteContext _context;
     readonly PocoJsonExportNames _names;
@@ -22,6 +28,9 @@ public struct PocoJsonWriter : IPocoVisitor<bool>
     // Set by EnterSlot when the next node opens a [type name, value] envelope.
     bool _pendingEnvelope;
     bool _rootEnvelope;
+    // An entry whose value has an unknown type: nothing is written until Value throws, where the generated writer
+    // throws (before the key).
+    bool _unknownEntry;
     int _depth;
 
     /// <summary>
@@ -54,21 +63,40 @@ public struct PocoJsonWriter : IPocoVisitor<bool>
     /// <inheritdoc/>
     public static bool VisitsValues => true;
 
-    // The root's envelope follows withType, a polymorphic slot's the TypeLess option.
-    readonly bool HasEnvelope( in PocoSlot s ) => s.Kind == PocoSlotKind.Root ? _withType : s.IsPolymorphic && !_context.Options.TypeLess;
+    // The root's envelope follows withType, a polymorphic slot's the TypeLess option (the Item slot of a dictionary
+    // describes its entry: the entry's Value slot has the envelope).
+    readonly bool HasEnvelope( object? state, in PocoSlot s ) => s.Kind == PocoSlotKind.Root
+                                                                    ? _withType
+                                                                    : s.IsPolymorphic && !_context.Options.TypeLess && state != _dictionaryState;
 
     /// <inheritdoc/>
     public bool EnterSlot( object? state, in PocoSlot s )
     {
         if( !s.InSet )
         {
+            // An unknown runtime type in a field or an entry's value: Value (that has the value) throws, nothing is
+            // written before. Elsewhere it is skipped like a filtered one.
+            if( s.TypeIndex < 0 && (s.Kind is PocoSlotKind.Field or PocoSlotKind.Value || (s.Kind == PocoSlotKind.Item && state == _dictionaryState)) )
+            {
+                if( s.Kind == PocoSlotKind.Item ) _unknownEntry = true;
+                return true;
+            }
             // A cell keeps its position: it is written as null.
             if( s.Kind == PocoSlotKind.Cell ) _w.WriteNullValue();
             return false;
         }
-        if( s.Kind == PocoSlotKind.Root ) _written = true;
-        else if( s.Kind == PocoSlotKind.Field ) _names.WritePropertyName( _w, s.OwnerTypeIndex, s.Index, _context.Options.UseCamelCase, _preEncoded );
-        _pendingEnvelope = HasEnvelope( s );
+        switch( s.Kind )
+        {
+            case PocoSlotKind.Root:
+                _written = true;
+                break;
+            case PocoSlotKind.Field:
+                _names.WritePropertyName( _w, s.OwnerTypeIndex, s.Index, _context.Options.UseCamelCase, _preEncoded );
+                break;
+            case PocoSlotKind.Key when _unknownEntry:
+                return false;
+        }
+        _pendingEnvelope = HasEnvelope( state, s );
         return true;
     }
 
@@ -90,11 +118,20 @@ public struct PocoJsonWriter : IPocoVisitor<bool>
                 _w.WriteStartObject();
                 break;
             case PocoNodeKind.AnonymousRecord:
+            case PocoNodeKind.Collection:
                 _w.WriteStartArray();
                 break;
+            case PocoNodeKind.Dictionary:
+                // A string key is a property name; any other key gives [[k,v],...].
+                state = _dictionaryState;
+                if( n.HasStringKeys ) _w.WriteStartObject();
+                else _w.WriteStartArray();
+                break;
             default:
-                // shortcut: Task 9 of the part 0 plan writes the collections, dictionaries and entries.
-                return Throw.NotSupportedException<bool>( n.Kind.ToString() );
+                Throw.DebugAssert( n.Kind == PocoNodeKind.Entry );
+                if( n.HasStringKeys ) state = _stringKeyEntryState;
+                else if( !_unknownEntry ) _w.WriteStartArray();
+                break;
         }
         ++_depth;
         return true;
@@ -109,7 +146,14 @@ public struct PocoJsonWriter : IPocoVisitor<bool>
             _w.WriteNullValue();
             return;
         }
-        bool envelope = HasEnvelope( s );
+        if( s.TypeIndex < 0 ) _w.ThrowJsonException( $"Non serializable type: {value.GetType()}" );
+        if( s.Kind == PocoSlotKind.Key && state == _stringKeyEntryState )
+        {
+            // Written raw: no camel case.
+            _w.WritePropertyName( Unsafe.As<string>( value ) );
+            return;
+        }
+        bool envelope = HasEnvelope( state, s );
         if( envelope )
         {
             _w.WriteStartArray();
@@ -123,14 +167,30 @@ public struct PocoJsonWriter : IPocoVisitor<bool>
     public readonly void Child( object? state, in PocoSlot s, bool child )
     {
         // The root's envelope is closed by Leave: Child is not called for the root.
-        if( HasEnvelope( s ) ) _w.WriteEndArray();
+        if( HasEnvelope( state, s ) ) _w.WriteEndArray();
     }
 
     /// <inheritdoc/>
     public bool Leave( scoped in PocoNode n, object? state )
     {
-        if( n.Kind == PocoNodeKind.AnonymousRecord ) _w.WriteEndArray();
-        else _w.WriteEndObject();
+        switch( n.Kind )
+        {
+            case PocoNodeKind.Poco:
+            case PocoNodeKind.Record:
+                _w.WriteEndObject();
+                break;
+            case PocoNodeKind.AnonymousRecord:
+            case PocoNodeKind.Collection:
+                _w.WriteEndArray();
+                break;
+            case PocoNodeKind.Dictionary:
+                if( n.HasStringKeys ) _w.WriteEndObject();
+                else _w.WriteEndArray();
+                break;
+            default:
+                if( !n.HasStringKeys ) _w.WriteEndArray();
+                break;
+        }
         if( --_depth == 0 && _rootEnvelope )
         {
             _rootEnvelope = false;
@@ -142,8 +202,8 @@ public struct PocoJsonWriter : IPocoVisitor<bool>
     /// <inheritdoc/>
     public readonly bool Reference( scoped in PocoNode n, object? remembered, bool isCycle )
     {
-        // shortcut: Task 9 of the part 0 plan names the type met again.
-        return Throw.InvalidOperationException<bool>( "A cycle cannot be written in Json." );
+        // In PocoVisitMode.None, Reference is only called for a cycle.
+        return Throw.InvalidOperationException<bool>( $"A cycle cannot be written in Json: '{_names.GetTypeName( n.TypeIndex )}' is met again." );
     }
 
     readonly void WriteTypeName( int typeIndex ) => _names.WriteTypeName( _w, typeIndex, _context.Options.UserMessageFormat != UserMessageSimplifiedFormat.None, _preEncoded );
@@ -185,6 +245,8 @@ public struct PocoJsonWriter : IPocoVisitor<bool>
         }
         else if( typeof( T ) == typeof( FormattedString ) ) GlobalizationJsonHelper.WriteAsJsonArray( w, in As<T, FormattedString>( value ) );
         else if( value is byte[] bytes ) w.WriteBase64StringValue( bytes );
+        // The read-only form of a byte array (held by an object of a read-only Poco).
+        else if( value is IReadOnlyList<byte> roBytes ) w.WriteBase64StringValue( [.. roBytes] );
         else if( value is MCString mc ) GlobalizationJsonHelper.WriteAsJsonArray( w, mc );
         else if( value is CodeString cs ) GlobalizationJsonHelper.WriteAsJsonArray( w, cs );
         else if( value is ExtendedCultureInfo c ) w.WriteStringValue( c.Name );

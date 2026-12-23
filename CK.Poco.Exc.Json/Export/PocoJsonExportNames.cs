@@ -90,6 +90,13 @@ public sealed class PocoJsonExportNames
     }
 
     /// <summary>
+    /// Gets the name of a type.
+    /// </summary>
+    /// <param name="typeIndex">The type index.</param>
+    /// <returns>The name, null when the type has no name.</returns>
+    public string? GetTypeName( int typeIndex ) => _typeNames[typeIndex >> 1];
+
+    /// <summary>
     /// Writes the name of a type as a string value.
     /// </summary>
     /// <param name="w">The writer.</param>
