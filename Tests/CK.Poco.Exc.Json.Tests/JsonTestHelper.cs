@@ -1,14 +1,49 @@
 using CK.Core;
 using Shouldly;
 using System;
+using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Text;
+using System.Text.Json;
 
 namespace CK.Poco.Exc.Json.Tests;
 
 public static class JsonTestHelper
 {
+    /// <summary>
+    /// Writes <paramref name="o"/> with the generated writer and with the <see cref="PocoJsonWriter"/> visitor, with and
+    /// without its type, and asserts that both write the same bytes and return the same result.
+    /// </summary>
+    /// <returns>Whether the Poco has been written (false when the type filter excludes it).</returns>
+    public static bool AssertSameAsGenerated( PocoDirectory d, IPoco o, PocoJsonExportOptions options )
+    {
+        var ctx = new PocoJsonWriteContext( d, options );
+        bool written = false;
+        foreach( var withType in new[] { true, false } )
+        {
+            var generated = new ArrayBufferWriter<byte>();
+            bool rGenerated;
+            using( var w = new Utf8JsonWriter( generated, options.WriterOptions ) )
+            {
+                rGenerated = ((PocoJsonExportSupport.IWriter)o).WriteJson( w, ctx, withType );
+            }
+            var visited = new ArrayBufferWriter<byte>();
+            bool rVisited;
+            using( var w = new Utf8JsonWriter( visited, options.WriterOptions ) )
+            {
+                var v = new PocoJsonWriter( w, ctx, ((IPocoDirectoryJsonExportGenerated)d).ExportNames, withType );
+                d.Visit<PocoJsonWriter, bool>( ref v, o, PocoVisitMode.None, ctx.RuntimeFilter.Flags );
+                rVisited = v.Written;
+            }
+            Encoding.UTF8.GetString( visited.WrittenSpan ).ShouldBe( Encoding.UTF8.GetString( generated.WrittenSpan ), $"withType: {withType}" );
+            rVisited.ShouldBe( rGenerated );
+            if( !rVisited ) visited.WrittenCount.ShouldBe( 0 );
+            written = rVisited;
+        }
+        return written;
+    }
+
     /// <summary>
     /// Tests a round trip to and from Json with type: the serialized form contains the serialized types.
     /// </summary>

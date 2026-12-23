@@ -35,7 +35,7 @@ sealed class PocoWriter : JsonCodeWriter
         using( pocoClass.Region() )
         {
             var typeName = writers.NameMap.GetName( _type );
-            bool preEncodedTypeName = IsPreEncodable( typeName );
+            bool preEncodedTypeName = PocoJsonExportSupport.IsPreEncodable( typeName );
             if( preEncodedTypeName )
             {
                 pocoClass.Append( "static readonly System.Text.Json.JsonEncodedText _jT = System.Text.Json.JsonEncodedText.Encode( " )
@@ -99,19 +99,6 @@ sealed class PocoWriter : JsonCodeWriter
     }
 
     /// <summary>
-    /// A name made of [A-Za-z0-9_.] is never escaped by the encoders that <see cref="PocoJsonExportSupport.CanUsePreEncoded"/> accepts.
-    /// </summary>
-    internal static bool IsPreEncodable( string name )
-    {
-        if( name.Length == 0 ) return false;
-        foreach( var c in name )
-        {
-            if( !char.IsAsciiLetterOrDigit( c ) && c != '_' && c != '.' ) return false;
-        }
-        return true;
-    }
-
-    /// <summary>
     /// Emits the pre-encoded property names (both casings) that <see cref="GenerateWriteField"/> writes, once per scope.
     /// This must be called in the type scope, before the method that writes the fields.
     /// </summary>
@@ -119,7 +106,7 @@ sealed class PocoWriter : JsonCodeWriter
     {
         foreach( var f in fields )
         {
-            if( writers.NameMap.TypeSet.Contains( f.Type ) && IsPreEncodable( f.Name ) && code.Memory.TryAdd( "CK.PocoJson.U8:" + f.Name, null ) )
+            if( writers.NameMap.TypeSet.Contains( f.Type ) && PocoJsonExportSupport.IsPreEncodable( f.Name ) && code.Memory.TryAdd( "CK.PocoJson.U8:" + f.Name, null ) )
             {
                 code.Append( "static readonly System.Text.Json.JsonEncodedText _jP_" ).Append( f.Name )
                     .Append( " = System.Text.Json.JsonEncodedText.Encode( " ).AppendSourceString( f.Name ).Append( " ), _jC_" ).Append( f.Name )
@@ -175,7 +162,7 @@ sealed class PocoWriter : JsonCodeWriter
     // Requires a "bool u8" in scope (see PocoJsonExportSupport.CanUsePreEncoded) and GenerateEncodedNames.
     static void GenerateWritePropertyName( ICodeWriter writer, string name )
     {
-        if( IsPreEncodable( name ) )
+        if( PocoJsonExportSupport.IsPreEncodable( name ) )
         {
             writer.Append( "if( u8 ) w.WritePropertyName( wCtx.Options.UseCamelCase ? _jC_" ).Append( name )
                   .Append( " : _jP_" ).Append( name ).Append( " ); else " );

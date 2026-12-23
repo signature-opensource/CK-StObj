@@ -47,4 +47,9 @@ public interface IPocoDirectoryJsonExportGenerated
     /// </param>
     /// <returns>True if this Poco has been written, false it it has been filtered out by <see cref="PocoJsonExportOptions.TypeFilterName"/>.</returns>
     bool WriteJson( Utf8JsonWriter writer, IPoco? o, PocoJsonWriteContext context, bool withType );
+
+    /// <summary>
+    /// Gets the property and type names that the <see cref="PocoJsonWriter"/> writes.
+    /// </summary>
+    PocoJsonExportNames ExportNames { get; }
 }

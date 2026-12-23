@@ -69,4 +69,20 @@ public static class PocoJsonExportSupport
         var e = writer.Options.Encoder;
         return e == null || e == JavaScriptEncoder.Default || e == JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
     }
+
+    /// <summary>
+    /// Gets whether a name can be pre-encoded: a name made of [A-Za-z0-9_.] is never escaped by the encoders that
+    /// <see cref="CanUsePreEncoded"/> accepts.
+    /// </summary>
+    /// <param name="name">The property or type name.</param>
+    /// <returns>True if the name is not empty and made of [A-Za-z0-9_.].</returns>
+    public static bool IsPreEncodable( string name )
+    {
+        if( name.Length == 0 ) return false;
+        foreach( var c in name )
+        {
+            if( !char.IsAsciiLetterOrDigit( c ) && c != '_' && c != '.' ) return false;
+        }
+        return true;
+    }
 }

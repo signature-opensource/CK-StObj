@@ -84,7 +84,7 @@ class AnyWriter : JsonCodeWriter
         static void AppendName( ITypeScope exporterType, System.Text.StringBuilder u8Names, string name )
         {
             exporterType.AppendSourceString( name );
-            if( PocoWriter.IsPreEncodable( name ) )
+            if( PocoJsonExportSupport.IsPreEncodable( name ) )
             {
                 // A pre-encodable name needs no escaping in a C# string literal.
                 u8Names.Append( "System.Text.Json.JsonEncodedText.Encode( \"" ).Append( name ).Append( "\" )," );

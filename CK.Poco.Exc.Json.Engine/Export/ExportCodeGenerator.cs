@@ -1,5 +1,7 @@
 using CK.CodeGen;
 using CK.Core;
+using System.Collections.Generic;
+using System.Text;
 
 namespace CK.Setup.PocoJson;
 
@@ -23,7 +25,51 @@ sealed partial class ExportCodeGenerator
         ITypeScope pocoDirectory = _generationContext.GeneratedCode.FindOrCreateAutoImplementedClass( monitor, typeof( PocoDirectory ) );
         SupportPocoDirectoryJsonExportGenerated( pocoDirectory );
         var writerMap = new JsonCodeWriterMap( _nameMap );
-        return writerMap.Run( monitor, _generationContext, _exporterType, pocoDirectory );
+        if( !writerMap.Run( monitor, _generationContext, _exporterType, pocoDirectory ) ) return false;
+        GenerateExportNames();
+        return true;
+    }
+
+    /// <summary>
+    /// Writes the <c>ExportNames</c> of the exporter, after the <c>_typeNames</c> that the AnyWriter writes (a static
+    /// field initializer can only use the fields above it): the property names of the Pocos and named records of the
+    /// serializable set, at <c>[index >> 1][field index]</c>.
+    /// </summary>
+    void GenerateExportNames()
+    {
+        var pascal = new StringBuilder();
+        var camel = new StringBuilder();
+        foreach( var type in _nameMap.TypeSystem.AllNonNullableTypes )
+        {
+            IEnumerable<IPocoField>? fields = !_nameMap.TypeSet.Contains( type )
+                                                ? null
+                                                : type switch
+                                                {
+                                                    IPrimaryPocoType p => p.Fields,
+                                                    IRecordPocoType { IsAnonymous: false } r => r.Fields,
+                                                    _ => null
+                                                };
+            if( fields == null )
+            {
+                pascal.Append( "null," );
+                camel.Append( "null," );
+                continue;
+            }
+            pascal.Append( "new string[] {" );
+            camel.Append( "new string[] {" );
+            int i = 0;
+            foreach( var f in fields )
+            {
+                Throw.DebugAssert( "The field index is its position.", f.Index == i++ );
+                pascal.Append( f.Name.ToSourceString() ).Append( ',' );
+                camel.Append( System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName( f.Name ).ToSourceString() ).Append( ',' );
+            }
+            pascal.Append( "}," );
+            camel.Append( "}," );
+        }
+        _exporterType.Append( "internal static readonly CK.Poco.Exc.Json.PocoJsonExportNames ExportNames = new CK.Poco.Exc.Json.PocoJsonExportNames( new string[]?[] {" )
+                     .Append( pascal.ToString() ).Append( "}, new string[]?[] {" )
+                     .Append( camel.ToString() ).Append( "}, _typeNames, _userMessageTypeIndex, _simpleUserMessageTypeIndex );" ).NewLine();
     }
 
     void SupportPocoDirectoryJsonExportGenerated( ITypeScope pocoDirectory )
@@ -44,6 +90,9 @@ sealed partial class ExportCodeGenerator
                                                     "IPoco? o," +
                                                     "Poco.Exc.Json.PocoJsonWriteContext wCtx, " +
                                                     "bool withType )" );
+
+        pocoDirectory.Append( "CK.Poco.Exc.Json.PocoJsonExportNames CK.Core.IPocoDirectoryJsonExportGenerated.ExportNames => " )
+                     .Append( _exporterType.FullName ).Append( ".ExportNames;" ).NewLine();
 
         wPoco.GeneratedByComment()
             .Append( """
