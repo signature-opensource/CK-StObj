@@ -1,6 +1,7 @@
 using CK.CodeGen;
 using CK.Core;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace CK.Setup.PocoJson;
@@ -27,7 +28,26 @@ sealed partial class ExportCodeGenerator
         var writerMap = new JsonCodeWriterMap( _nameMap );
         if( !writerMap.Run( monitor, _generationContext, _exporterType, pocoDirectory ) ) return false;
         GenerateExportNames();
+        GenerateImmutableToString( monitor );
         return true;
+    }
+
+    /// <summary>
+    /// The read-only class of a Poco writes itself with the ToStringDefault options, as its mutable class does.
+    /// </summary>
+    void GenerateImmutableToString( IActivityMonitor monitor )
+    {
+        var toString = FunctionDefinition.Parse( "public override string ToString()" );
+        var stubs = _generationContext.Assembly.GetPocoStubs();
+        foreach( var p in _nameMap.TypeSystem.AllNonNullableTypes.OfType<IPrimaryPocoType>() )
+        {
+            var tRO = _generationContext.GeneratedCode.FindOrCreateAutoImplementedClass( monitor, stubs.GetPocoClass( p ) ).FindType( "Immutable_CK" );
+            if( tRO != null && tRO.FindFunction( toString.Key, false ) == null )
+            {
+                tRO.CreateFunction( toString )
+                   .Append( "=> CK.Core.PocoJsonExportExtensions.ToString( this, CK.Poco.Exc.Json.PocoJsonExportOptions.ToStringDefault, false );" );
+            }
+        }
     }
 
     /// <summary>
@@ -39,8 +59,20 @@ sealed partial class ExportCodeGenerator
     {
         var pascal = new StringBuilder();
         var camel = new StringBuilder();
+        var cells = new StringBuilder();
         foreach( var type in _nameMap.TypeSystem.AllNonNullableTypes )
         {
+            // The generated writer skips the cells whose type is not serializable: the visitor must know them.
+            if( type is IRecordPocoType { IsAnonymous: true } a
+                && _nameMap.TypeSet.Contains( a )
+                && !a.Fields.All( f => _nameMap.TypeSet.Contains( f.Type ) ) )
+            {
+                cells.Append( "new bool[] {" ).AppendJoin( ',', a.Fields.Select( f => _nameMap.TypeSet.Contains( f.Type ) ? "true" : "false" ) ).Append( "}," );
+            }
+            else
+            {
+                cells.Append( "null," );
+            }
             IEnumerable<IPocoField>? fields = !_nameMap.TypeSet.Contains( type )
                                                 ? null
                                                 : type switch
@@ -69,7 +101,8 @@ sealed partial class ExportCodeGenerator
         }
         _exporterType.Append( "internal static readonly CK.Poco.Exc.Json.PocoJsonExportNames ExportNames = new CK.Poco.Exc.Json.PocoJsonExportNames( new string[]?[] {" )
                      .Append( pascal.ToString() ).Append( "}, new string[]?[] {" )
-                     .Append( camel.ToString() ).Append( "}, _typeNames, _userMessageTypeIndex, _simpleUserMessageTypeIndex );" ).NewLine();
+                     .Append( camel.ToString() ).Append( "}, new bool[]?[] {" )
+                     .Append( cells.ToString() ).Append( "}, _typeNames, _userMessageTypeIndex, _simpleUserMessageTypeIndex );" ).NewLine();
     }
 
     void SupportPocoDirectoryJsonExportGenerated( ITypeScope pocoDirectory )
@@ -81,8 +114,9 @@ sealed partial class ExportCodeGenerator
                                                     "object? o, " +
                                                     "Poco.Exc.Json.PocoJsonWriteContext wCtx )" );
 
+        // The root of WriteAnyJson has its type unless TypeLess.
         wAny.GeneratedByComment()
-            .Append( "return " ).Append( _exporterType.FullName ).Append( ".WriteAny( w, o, wCtx );" );
+            .Append( "return CK.Poco.Exc.Json.PocoJsonWriter.Write( this, w, o, wCtx, !wCtx.Options.TypeLess );" );
 
         var wPoco = pocoDirectory
                         .CreateFunction( "bool CK.Core.IPocoDirectoryJsonExportGenerated.WriteJson( " +
@@ -95,14 +129,7 @@ sealed partial class ExportCodeGenerator
                      .Append( _exporterType.FullName ).Append( ".ExportNames;" ).NewLine();
 
         wPoco.GeneratedByComment()
-            .Append( """
-                if( o == null )
-                {
-                    w.WriteNullValue();
-                    return true;
-                }
-                return System.Runtime.CompilerServices.Unsafe.As<PocoJsonExportSupport.IWriter>( o ).WriteJson( w, wCtx, withType );
-                """ );
+            .Append( "return CK.Poco.Exc.Json.PocoJsonWriter.Write( this, w, o, wCtx, withType );" );
     }
 
 }

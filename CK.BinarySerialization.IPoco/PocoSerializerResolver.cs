@@ -69,8 +69,9 @@ public sealed class PocoSerializerResolver : ISerializerResolver
             // is "AllExchangeable").
             using( var m = Util.RecyclableStreamManager.GetStream() )
             {
-                IPoco p = o as IPoco ?? ((IImmutablePoco)o).ToMutable();
-                p.WriteJson( m, withType: false, PocoJsonExportOptions.ToStringDefault );
+                // A read-only Poco is written as it is: its Json is the one of its mutable twin.
+                if( o is IPoco p ) p.WriteJson( m, withType: false, PocoJsonExportOptions.ToStringDefault );
+                else ((IImmutablePoco)o).WriteJson( m, withType: false, PocoJsonExportOptions.ToStringDefault );
                 if( m.Position > int.MaxValue / 2 )
                 {
                     Throw.InvalidOperationException( $"Writing '{typeof( T )}' instance requires {m.Position} bytes. This is bigger than the maximal authorized size of int.MaxValue/2 ({int.MaxValue / 2})." );

@@ -47,6 +47,32 @@ public partial class ImmutablePocoTests
     }
 
     [Test]
+    public async Task an_immutable_is_written_like_its_mutable_in_every_option_Async()
+    {
+        var configuration = TestHelper.CreateDefaultEngineConfiguration();
+        configuration.FirstBinPath.Types.Add( typeof( CommonPocoJsonSupport ), typeof( IThing ), typeof( IBox ) );
+        await using var auto = (await configuration.RunAsync().ConfigureAwait( false )).CreateAutomaticServices();
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+
+        var o = d.Create<IThing>( t => { t.Name = "N"; t.Values.Add( 1 ); t.Values.Add( 2 ); } );
+        IImmutableThing i = o.ToImmutable();
+        var withRo = d.Create<IBox>( b => b.Content = i );
+        var withMutable = d.Create<IBox>( b => b.Content = o );
+        IImmutableBox boxRo = withMutable.ToImmutable();
+        foreach( var options in new[] { PocoJsonExportOptions.Default, PocoJsonExportOptions.ToStringDefault } )
+        {
+            foreach( var withType in new[] { true, false } )
+            {
+                i.ToString( options, withType ).ShouldBe( o.ToString( options, withType ) );
+                withRo.ToString( options, withType ).ShouldBe( withMutable.ToString( options, withType ) );
+                boxRo.ToString( options, withType ).ShouldBe( withMutable.ToString( options, withType ) );
+            }
+        }
+        i.ToString().ShouldBe( o.ToString() );
+        boxRo.ToString().ShouldBe( withMutable.ToString() );
+    }
+
+    [Test]
     public async Task runtime_filters_know_read_only_Pocos_Async()
     {
         var configuration = TestHelper.CreateDefaultEngineConfiguration();

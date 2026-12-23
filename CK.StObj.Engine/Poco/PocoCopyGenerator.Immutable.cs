@@ -627,6 +627,7 @@ sealed partial class PocoCopyGenerator
         // property may have created it already, to implement the property there.
         var tRO = tB.FindType( "Immutable_CK" ) ?? tB.CreateType( "internal sealed class Immutable_CK" );
         tRO.Definition.BaseTypes.AddRange( twins.Select( t => new ExtendedTypeName( t.ToCSharpName() ) ) );
+        tRO.Definition.BaseTypes.Add( new ExtendedTypeName( "CK.Core.IImmutablePocoGeneratedClass" ) );
         foreach( var f in p.Fields )
         {
             var tF = KeepsDefault( f ) ? f.Type.ImplTypeName : ImmutableTypeName( f.Type );
@@ -644,8 +645,9 @@ sealed partial class PocoCopyGenerator
         }
         tRO.CloseBlock();
 
+        // The ToString() override is written by the Json export (as the mutable one): it writes the read-only Poco itself.
         tRO.Append( "internal " ).Append( p.ImplTypeName ).Append( " ToMutable_CK() => new " ).Append( p.ImplTypeName ).Append( "( this );" ).NewLine()
-           .Append( "public override string ToString() => ToMutable_CK().ToString();" ).NewLine();
+           .Append( "IPocoFactory CK.Core.IImmutablePocoGeneratedClass.Factory => _factory;" ).NewLine();
 
         // The twins they extend bring their own properties and ToMutable().
         var allTwins = twins.Concat( twins.SelectMany( t => t.GetInterfaces() ) )

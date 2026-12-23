@@ -56,6 +56,28 @@ public struct PocoJsonWriter : IPocoVisitor<bool>
     }
 
     /// <summary>
+    /// Writes a value (null, a Poco, a read-only Poco or any other value of the Poco type system) with this visitor and
+    /// the context's runtime filter.
+    /// </summary>
+    /// <param name="directory">The Poco directory.</param>
+    /// <param name="w">The Json writer.</param>
+    /// <param name="o">The value to write.</param>
+    /// <param name="context">The write context.</param>
+    /// <param name="withType">True to write the root as a 2-cells array (its type name and its value).</param>
+    /// <returns>True if the value has been written (a null is), false if the type filter excludes it.</returns>
+    public static bool Write( PocoDirectory directory, Utf8JsonWriter w, object? o, PocoJsonWriteContext context, bool withType )
+    {
+        if( o == null )
+        {
+            w.WriteNullValue();
+            return true;
+        }
+        var v = new PocoJsonWriter( w, context, ((IPocoDirectoryJsonExportGenerated)directory).ExportNames, withType );
+        directory.Visit<PocoJsonWriter, bool>( ref v, o, PocoVisitMode.None, context.RuntimeFilter.Flags );
+        return v.Written;
+    }
+
+    /// <summary>
     /// Gets whether the root has been written: false when the type filter excludes it.
     /// </summary>
     public readonly bool Written => _written;
@@ -72,6 +94,8 @@ public struct PocoJsonWriter : IPocoVisitor<bool>
     /// <inheritdoc/>
     public bool EnterSlot( object? state, in PocoSlot s )
     {
+        // A cell whose type is not serializable is not written (its position is lost, as today).
+        if( s.Kind == PocoSlotKind.Cell && !_names.IsSerializableCell( s.OwnerTypeIndex, s.Index ) ) return false;
         if( !s.InSet )
         {
             // An unknown runtime type in a field or an entry's value: Value (that has the value) throws, nothing is
@@ -143,6 +167,12 @@ public struct PocoJsonWriter : IPocoVisitor<bool>
         _pendingEnvelope = false;
         if( value is null )
         {
+            // A null where an object is required is an error in a field or a dictionary value (the generated writer
+            // throws a NullReferenceException there); a collection item or a record cell is written as null.
+            if( s.IsPolymorphic && (s.TypeIndex & 1) == 0 && s.Kind is PocoSlotKind.Field or PocoSlotKind.Value )
+            {
+                _w.ThrowJsonException( "A non nullable value is null." );
+            }
             _w.WriteNullValue();
             return;
         }

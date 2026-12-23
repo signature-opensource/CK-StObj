@@ -20,21 +20,27 @@ public sealed class PocoJsonExportNames
     readonly JsonEncodedText[] _typeNamesU8;
     readonly int _userMessageIndex;
     readonly int _simpleUserMessageIndex;
+    readonly bool[]?[] _serializableCells;
 
     /// <summary>
     /// Initializes the names.
     /// </summary>
     /// <param name="pascalNames">The property names of the Pocos and named records at <c>[typeIndex &gt;&gt; 1][fieldIndex]</c>, null for the other types.</param>
     /// <param name="camelNames">The same names in camel case.</param>
+    /// <param name="serializableCells">
+    /// The cells of an anonymous record at <c>[typeIndex &gt;&gt; 1]</c> whose type is serializable, null when they all are.
+    /// </param>
     /// <param name="typeNames">The type names at <c>[typeIndex &gt;&gt; 1]</c>, null when the type has no name.</param>
     /// <param name="userMessageIndex">The <c>typeIndex &gt;&gt; 1</c> of UserMessage, -1 when it is not serializable.</param>
     /// <param name="simpleUserMessageIndex">The <c>typeIndex &gt;&gt; 1</c> of SimpleUserMessage, -1 when it is not serializable.</param>
-    public PocoJsonExportNames( string[]?[] pascalNames, string[]?[] camelNames, string?[] typeNames, int userMessageIndex, int simpleUserMessageIndex )
+    public PocoJsonExportNames( string[]?[] pascalNames, string[]?[] camelNames, bool[]?[] serializableCells, string?[] typeNames, int userMessageIndex, int simpleUserMessageIndex )
     {
+        Throw.CheckNotNullArgument( serializableCells );
         Throw.CheckNotNullArgument( pascalNames );
         Throw.CheckNotNullArgument( camelNames );
         Throw.CheckNotNullArgument( typeNames );
         _pascalNames = pascalNames;
+        _serializableCells = serializableCells;
         _camelNames = camelNames;
         _pascalNamesU8 = EncodeAll( pascalNames );
         _camelNamesU8 = EncodeAll( camelNames );
@@ -87,6 +93,19 @@ public sealed class PocoJsonExportNames
             }
         }
         w.WritePropertyName( (camel ? _camelNames : _pascalNames)[i]![fieldIndex] );
+    }
+
+    /// <summary>
+    /// Gets whether a cell of an anonymous record is written: a cell whose type is not serializable is not
+    /// (whereas a cell whose type is excluded by the runtime filter is written as null).
+    /// </summary>
+    /// <param name="ownerTypeIndex">The anonymous record's type index.</param>
+    /// <param name="cellIndex">The cell index.</param>
+    /// <returns>True if the cell is written.</returns>
+    public bool IsSerializableCell( int ownerTypeIndex, int cellIndex )
+    {
+        var c = _serializableCells[ownerTypeIndex >> 1];
+        return c == null || c[cellIndex];
     }
 
     /// <summary>

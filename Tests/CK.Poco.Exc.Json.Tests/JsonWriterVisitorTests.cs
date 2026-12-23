@@ -41,6 +41,11 @@ public partial class JsonWriterVisitorTests
         byte[]? Bytes { get; set; }
     }
 
+    public partial interface IChain : IPoco
+    {
+        IChain? Next { get; set; }
+    }
+
     public partial interface ICycleNote : IPoco
     {
         ICycleAttachment? Main { get; set; }
@@ -191,6 +196,29 @@ public partial class JsonWriterVisitorTests
     }
 
     [Test]
+    public async Task a_null_in_a_non_nullable_object_slot_is_written_or_throws_as_today_Async()
+    {
+        await using var auto = await CreateAsync( typeof( IHolder ), typeof( CollectionTests.IThing ) );
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+        // A null item is written as null.
+        JsonTestHelper.AssertSameAsGenerated( d, d.Create<IHolder>( h => { h.List.Add( null! ); h.List.Add( 1 ); } ), PocoJsonExportOptions.Default ).ShouldBeTrue();
+        // A null dictionary value throws (the generated writer throws a NullReferenceException).
+        var o = d.Create<IHolder>( h => h.Map.Add( "n", null! ) );
+        var ctx = new PocoJsonWriteContext( d );
+        Should.Throw<NullReferenceException>( () =>
+        {
+            using var w = new Utf8JsonWriter( new ArrayBufferWriter<byte>() );
+            ((PocoJsonExportSupport.IWriter)o).WriteJson( w, ctx, true );
+        } );
+        Should.Throw<JsonException>( () =>
+        {
+            using var w = new Utf8JsonWriter( new ArrayBufferWriter<byte>() );
+            var v = new PocoJsonWriter( w, ctx, ((IPocoDirectoryJsonExportGenerated)d).ExportNames, true );
+            d.Visit<PocoJsonWriter, bool>( ref v, o, PocoVisitMode.None, ctx.RuntimeFilter.Flags );
+        } ).Message.ShouldStartWith( "A non nullable value is null." );
+    }
+
+    [Test]
     public async Task an_unknown_runtime_type_throws_as_today_Async()
     {
         await using var auto = await CreateAsync( typeof( IHolder ), typeof( CollectionTests.IThing ) );
@@ -201,6 +229,10 @@ public partial class JsonWriterVisitorTests
         AssertSameException( d, d.Create<IHolder>( h => { h.ByInt.Add( 1, "one" ); h.ByInt.Add( 2, unknown ); } ) );
         // An item of an unknown type is skipped, as a filtered one.
         JsonTestHelper.AssertSameAsGenerated( d, d.Create<IHolder>( h => { h.List.Add( unknown ); h.List.Add( 1 ); } ), PocoJsonExportOptions.Default ).ShouldBeTrue();
+        // An unknown root is not written by WriteAnyJson.
+        var b = new ArrayBufferWriter<byte>();
+        d.WriteAnyJson( b, unknown ).ShouldBeFalse();
+        b.WrittenCount.ShouldBe( 0 );
 
         static void AssertSameException( PocoDirectory d, IPoco o )
         {
@@ -273,6 +305,46 @@ public partial class JsonWriterVisitorTests
         {
             JsonTestHelper.AssertSameAsGenerated( d, all, o ).ShouldBeTrue();
             JsonTestHelper.AssertSameAsGenerated( d, messages, o ).ShouldBeTrue();
+        }
+    }
+
+    [Test]
+    public async Task a_deep_chain_ends_as_today_Async()
+    {
+        await using var auto = await CreateAsync( typeof( IChain ) );
+        var d = auto.Services.GetRequiredService<PocoDirectory>();
+        var root = d.Create<IChain>();
+        var c = root;
+        // More than the default MaxDepth (1000) of the Utf8JsonWriter.
+        for( int i = 0; i < 1100; ++i )
+        {
+            var n = d.Create<IChain>();
+            c.Next = n;
+            c = n;
+        }
+        var ctx = new PocoJsonWriteContext( d );
+        var generated = Write( w => ((PocoJsonExportSupport.IWriter)root).WriteJson( w, ctx, true ) );
+        var visited = Write( w =>
+        {
+            var v = new PocoJsonWriter( w, ctx, ((IPocoDirectoryJsonExportGenerated)d).ExportNames, true );
+            d.Visit<PocoJsonWriter, bool>( ref v, root, PocoVisitMode.None, ctx.RuntimeFilter.Flags );
+        } );
+        visited.Error?.GetType().ShouldBe( generated.Error?.GetType() );
+        (visited.Error == null).ShouldBe( generated.Error == null );
+        visited.Text.ShouldBe( generated.Text );
+
+        static (string? Text, Exception? Error) Write( Action<Utf8JsonWriter> write )
+        {
+            var b = new ArrayBufferWriter<byte>();
+            try
+            {
+                using( var w = new Utf8JsonWriter( b ) ) write( w );
+                return (System.Text.Encoding.UTF8.GetString( b.WrittenSpan ), null);
+            }
+            catch( Exception e )
+            {
+                return (null, e);
+            }
         }
     }
 
